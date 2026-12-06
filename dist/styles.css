@@ -397,6 +397,20 @@
   inset: 0 calc(min(61px, 9vw) + var(--lv-gap-s));
 }
 
+@media (aspect-ratio <= 3 / 2) {
+  .lv-Gallery-viewer {
+    padding-inline: 0;
+  }
+
+  .lv-Gallery-viewer .lv-Gallery-arrow {
+    height: min(60%, calc(min(61px, 9vw) * 256 / 61));
+  }
+
+  .lv-Gallery-viewerPicture {
+    inset: 0;
+  }
+}
+
 .lv-Gallery-viewerPicture[data-can-full="true"] img {
   cursor: zoom-in;
 }

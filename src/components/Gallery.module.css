@@ -148,6 +148,20 @@
   inset: 0 calc(min(61px, 9vw) + var(--lv-gap-s));
 }
 
+@media (aspect-ratio <= 3 / 2) {
+  .viewer {
+    padding-inline: 0;
+  }
+
+  .viewer .arrow {
+    height: min(60%, calc(min(61px, 9vw) * 256 / 61));
+  }
+
+  .viewerPicture {
+    inset: 0;
+  }
+}
+
 .viewerPicture[data-can-full="true"] img {
   cursor: zoom-in;
 }
