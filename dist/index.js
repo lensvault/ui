@@ -507,19 +507,21 @@ function lookAt(clientX, clientY, box) {
 	box.scrollTop = share(clientY, rect.top, rect.height) * (box.scrollHeight - box.clientHeight);
 }
 function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
-	const [shownIndex, setShownIndex] = useState(0);
+	const [shownSrc, setShownSrc] = useState();
 	const [loaded, setLoaded] = useState(() => /* @__PURE__ */ new Set());
 	const [atFull, setAtFull] = useState(false);
 	const [canFull, setCanFull] = useState(false);
 	const stageRef = useRef(null);
+	const enlargeRef = useRef(null);
 	const smallRef = useRef(null);
 	const viewerRef = useRef(null);
 	const bigRef = useRef(null);
 	const areaRef = useRef(null);
 	const closingRef = useRef(false);
 	const pointerTypeRef = useRef("mouse");
+	const animationsRef = useRef([]);
 	const lastIndex = pictures.length - 1;
-	const index = Math.min(shownIndex, lastIndex);
+	const index = Math.max(pictures.findIndex((each) => each.src === shownSrc), 0);
 	const picture = pictures[index];
 	if (!picture) return null;
 	const smallKey = `small ${picture.src}`;
@@ -527,9 +529,22 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 	const markLoaded = (key) => {
 		setLoaded((keys) => keys.has(key) ? keys : new Set(keys).add(key));
 	};
+	const arrowAt = (at) => {
+		if (at === 0) return "prev";
+		if (at === lastIndex) return "next";
+	};
 	const step = (by) => {
-		setAtFull(false);
-		setShownIndex(Math.min(Math.max(index + by, 0), lastIndex));
+		const to = Math.min(Math.max(index + by, 0), lastIndex);
+		const focused = document.activeElement;
+		const disablesFocused = focused instanceof HTMLElement && focused.dataset.arrow !== void 0 && focused.dataset.arrow === arrowAt(to);
+		commitNow(() => {
+			setAtFull(false);
+			setShownSrc(pictures[to]?.src);
+		});
+		if (disablesFocused) {
+			const other = focused.dataset.arrow === "prev" ? "next" : "prev";
+			focused.parentElement?.querySelector(`[data-arrow="${other}"]`)?.focus();
+		}
 	};
 	const fitsSmaller = () => {
 		const img = bigRef.current;
@@ -559,12 +574,14 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 		const dialog = viewerRef.current;
 		if (!dialog) return;
 		showDialog(dialog);
-		zoom(false);
+		animationsRef.current = zoom(false);
 	};
 	const close = async () => {
 		const dialog = viewerRef.current;
 		if (closingRef.current || !dialog?.hasAttribute("open")) return;
 		closingRef.current = true;
+		for (const animation of animationsRef.current) animation.cancel();
+		animationsRef.current = [];
 		let moves = [];
 		try {
 			const fullRect = atFull ? bigRef.current?.getBoundingClientRect() : void 0;
@@ -577,6 +594,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 			hideDialog(dialog);
 			for (const move of moves) move.cancel();
 			closingRef.current = false;
+			enlargeRef.current?.focus();
 		}
 		if (moves.length > 0) for (const arrow of stageRef.current?.querySelectorAll(":scope > [data-arrow]") ?? []) tryAnimate(arrow, { opacity: [0, 1] }, { duration: 200 });
 	};
@@ -590,10 +608,10 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 			duration: morphMs,
 			easing
 		};
-		tryAnimate(img, [{ transform: moveOnto(before, after) }, { transform: "none" }], timing);
+		animationsRef.current.push(...tryAnimate(img, [{ transform: moveOnto(before, after) }, { transform: "none" }], timing));
 		if (!atFull && areaRef.current) {
 			const cover = getComputedStyle(areaRef.current).backgroundColor;
-			tryAnimate(areaRef.current, { backgroundColor: ["transparent", cover] }, timing);
+			animationsRef.current.push(...tryAnimate(areaRef.current, { backgroundColor: ["transparent", cover] }, timing));
 		}
 	};
 	const toggleFull = (event) => {
@@ -636,7 +654,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 	const arrows = pictures.length > 1 && /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx("button", {
 		type: "button",
 		className: cx(Gallery_module_default.arrow, Gallery_module_default.prev),
-		"data-arrow": true,
+		"data-arrow": "prev",
 		"aria-label": "Previous picture",
 		disabled: index === 0,
 		onClick: () => {
@@ -646,7 +664,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 	}), /* @__PURE__ */ jsx("button", {
 		type: "button",
 		className: cx(Gallery_module_default.arrow, Gallery_module_default.next),
-		"data-arrow": true,
+		"data-arrow": "next",
 		"aria-label": "Next picture",
 		disabled: index === lastIndex,
 		onClick: () => {
@@ -664,6 +682,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 				className: Gallery_module_default.stage,
 				style: { aspectRatio },
 				children: [/* @__PURE__ */ jsxs("button", {
+					ref: enlargeRef,
 					type: "button",
 					className: Gallery_module_default.enlarge,
 					"aria-label": `Enlarge: ${picture.alt}`,
@@ -703,13 +722,18 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 			}),
 			/* @__PURE__ */ jsxs("dialog", {
 				ref: viewerRef,
+				tabIndex: -1,
 				className: Gallery_module_default.viewer,
 				"aria-label": picture.alt,
 				onCancel: (event) => {
 					event.preventDefault();
 					close();
 				},
+				onClose: () => {
+					setAtFull(false);
+				},
 				onKeyDown: (event) => {
+					if (closingRef.current) return;
 					if (event.key === "ArrowLeft") step(-1);
 					if (event.key === "ArrowRight") step(1);
 					if (event.key === "Escape") {

@@ -91,7 +91,7 @@ import { Gallery } from "@lensvault/ui";
 />;
 ```
 
-- `aspectRatio` is the frame's shape (default `4 / 3`); each picture fits inside it. Captions are any React node, and the caption area keeps room for the longest, so the gallery never changes height. Give each picture a different `src`: it is the picture's key.
+- `aspectRatio` is the frame's shape (default `4 / 3`); each picture fits inside it. Captions are any React node, and the caption area keeps room for the longest, so the gallery never changes height. Give each picture a different `src`: it is the picture's key, so a new list keeps showing the same picture while it's still there, and the first otherwise.
 - The first picture is in the server's HTML and loads straight away, so it can be the page's largest paint. Nothing touches a browser API until someone uses the gallery.
 - Clicking the picture opens it enlarged in a `<dialog>`, using its `srcSet` with `sizes="100vw"` (loaded only when opened). ← and → step, and Escape, × or a click outside closes it. A picture bigger than the window can be shown at 100%: a mouse looks round it by position, a finger drags it.
 - Opening and closing animate with the Web Animations API, except for visitors who ask for reduced motion. A browser that can't animate still opens and closes the view.

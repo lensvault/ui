@@ -102,20 +102,25 @@ function lookAt(clientX: number, clientY: number, box: HTMLElement) {
 }
 
 export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: GalleryProps) {
-  const [shownIndex, setShownIndex] = useState(0);
+  const [shownSrc, setShownSrc] = useState<string>();
   const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
   const [atFull, setAtFull] = useState(false);
   const [canFull, setCanFull] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
+  const enlargeRef = useRef<HTMLButtonElement>(null);
   const smallRef = useRef<HTMLImageElement>(null);
   const viewerRef = useRef<HTMLDialogElement>(null);
   const bigRef = useRef<HTMLImageElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const closingRef = useRef(false);
   const pointerTypeRef = useRef("mouse");
+  const animationsRef = useRef<Animation[]>([]);
 
   const lastIndex = pictures.length - 1;
-  const index = Math.min(shownIndex, lastIndex);
+  const index = Math.max(
+    pictures.findIndex((each) => each.src === shownSrc),
+    0,
+  );
   const picture = pictures[index];
   if (!picture) return null;
 
@@ -124,9 +129,26 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   const markLoaded = (key: string) => {
     setLoaded((keys) => (keys.has(key) ? keys : new Set(keys).add(key)));
   };
+  const arrowAt = (at: number) => {
+    if (at === 0) return "prev";
+    if (at === lastIndex) return "next";
+    return undefined;
+  };
   const step = (by: number) => {
-    setAtFull(false);
-    setShownIndex(Math.min(Math.max(index + by, 0), lastIndex));
+    const to = Math.min(Math.max(index + by, 0), lastIndex);
+    const focused = document.activeElement;
+    const disablesFocused =
+      focused instanceof HTMLElement &&
+      focused.dataset.arrow !== undefined &&
+      focused.dataset.arrow === arrowAt(to);
+    commitNow(() => {
+      setAtFull(false);
+      setShownSrc(pictures[to]?.src);
+    });
+    if (disablesFocused) {
+      const other = focused.dataset.arrow === "prev" ? "next" : "prev";
+      focused.parentElement?.querySelector<HTMLElement>(`[data-arrow="${other}"]`)?.focus();
+    }
   };
 
   const fitsSmaller = () => {
@@ -167,13 +189,15 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     const dialog = viewerRef.current;
     if (!dialog) return;
     showDialog(dialog);
-    zoom(false);
+    animationsRef.current = zoom(false);
   };
 
   const close = async () => {
     const dialog = viewerRef.current;
     if (closingRef.current || !dialog?.hasAttribute("open")) return;
     closingRef.current = true;
+    for (const animation of animationsRef.current) animation.cancel();
+    animationsRef.current = [];
     let moves: Animation[] = [];
     try {
       const fullRect = atFull ? bigRef.current?.getBoundingClientRect() : undefined;
@@ -186,6 +210,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
       hideDialog(dialog);
       for (const move of moves) move.cancel();
       closingRef.current = false;
+      enlargeRef.current?.focus();
     }
     if (moves.length > 0) {
       for (const arrow of stageRef.current?.querySelectorAll(":scope > [data-arrow]") ?? []) {
@@ -201,10 +226,14 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     const after = img?.getBoundingClientRect();
     if (!img || !before?.width || !after?.width || prefersReducedMotion()) return;
     const timing = { duration: morphMs, easing };
-    tryAnimate(img, [{ transform: moveOnto(before, after) }, { transform: "none" }], timing);
+    animationsRef.current.push(
+      ...tryAnimate(img, [{ transform: moveOnto(before, after) }, { transform: "none" }], timing),
+    );
     if (!atFull && areaRef.current) {
       const cover = getComputedStyle(areaRef.current).backgroundColor;
-      tryAnimate(areaRef.current, { backgroundColor: ["transparent", cover] }, timing);
+      animationsRef.current.push(
+        ...tryAnimate(areaRef.current, { backgroundColor: ["transparent", cover] }, timing),
+      );
     }
   };
 
@@ -254,7 +283,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
       <button
         type="button"
         className={cx(s.arrow, s.prev)}
-        data-arrow
+        data-arrow="prev"
         aria-label="Previous picture"
         disabled={index === 0}
         onClick={() => {
@@ -266,7 +295,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
       <button
         type="button"
         className={cx(s.arrow, s.next)}
-        data-arrow
+        data-arrow="next"
         aria-label="Next picture"
         disabled={index === lastIndex}
         onClick={() => {
@@ -284,6 +313,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     <figure className={cx(s.gallery, className)} aria-label={label}>
       <div ref={stageRef} className={s.stage} style={{ aspectRatio }}>
         <button
+          ref={enlargeRef}
           type="button"
           className={s.enlarge}
           aria-label={`Enlarge: ${picture.alt}`}
@@ -335,13 +365,18 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a click on the cover outside the picture closes, as Escape and × do from the keyboard */}
       <dialog
         ref={viewerRef}
+        tabIndex={-1}
         className={s.viewer}
         aria-label={picture.alt}
         onCancel={(event) => {
           event.preventDefault();
           void close();
         }}
+        onClose={() => {
+          setAtFull(false);
+        }}
         onKeyDown={(event) => {
+          if (closingRef.current) return;
           if (event.key === "ArrowLeft") step(-1);
           if (event.key === "ArrowRight") step(1);
           if (event.key === "Escape") {
