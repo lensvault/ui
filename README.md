@@ -65,7 +65,7 @@ Links have two looks:
 | In a sentence                     | Underlined in the accent colour, so it shows without relying on colour   | (default)         | `className={linkClassName}`      |
 | Lists, tables, breadcrumbs, menus | Ink text, underlined on hover and on keyboard focus, with the focus ring | `variant="quiet"` | `className={quietLinkClassName}` |
 
-Links navigate and buttons act. An action inside a table or a row (View raw, Accept, Hold) is `<Button variant="small">`: a small button with a `muted` border and no fill, so it doesn't look like a link. Its border is the only thing that shows it's a control, so a theme's `muted` must reach 3:1 contrast against `bg`, `surface` and `raised` (WCAG 1.4.11).
+Links navigate and buttons act. An action inside a table or a row (View raw, Accept, Hold) is `<Button variant="small">`: a small button with a `muted` border and no fill, so it doesn't look like a link. It is at least 24px tall, the smallest target WCAG 2.5.8 allows. Its border is the only thing that shows it's a control, so a theme's `muted` must reach 3:1 contrast against `bg`, `surface` and `raised` (WCAG 1.4.11).
 
 ## How it ships
 
