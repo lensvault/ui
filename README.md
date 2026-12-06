@@ -9,10 +9,10 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 1. Install it at a tag:
 
    ```sh
-   pnpm add github:lensvault/ui#v0.3.0
+   pnpm add github:lensvault/ui#v0.4.0
    ```
 
-   (`npm install github:lensvault/ui#v0.3.0` works the same way.)
+   (`npm install github:lensvault/ui#v0.4.0` works the same way.)
 
 2. Define the site's theme. A missing token is a type error:
 
@@ -68,6 +68,33 @@ Links have two looks:
 A quiet link has no colour or underline at rest, so its position has to mark it as a link (WCAG 1.4.1): make it the only text in its table cell, list item or menu item. A link among other words in a sentence keeps the default look.
 
 Links navigate and buttons act. An action inside a table or a row (View raw, Accept, Hold) is `<Button variant="small">`: a small button with a `muted` border and no fill, so it doesn't look like a link. It is at least 24px tall, the smallest target WCAG 2.5.8 allows. Its border is the only thing that shows it's a control, so a theme's `muted` must reach 3:1 contrast against `bg`, `surface` and `raised` (WCAG 1.4.11).
+
+`Gallery` shows one picture at a time in a fixed frame, with ‹ and › to step through them and an "n / total" count:
+
+```tsx
+import { Gallery } from "@lensvault/ui";
+
+<Gallery
+  label="Photos of the lens"
+  aspectRatio="3 / 2"
+  pictures={[
+    {
+      src: "/lens-800.jpg",
+      srcSet: "/lens-800.jpg 800w, /lens-2000.jpg 2000w",
+      sizes: "(min-width: 760px) 720px, 100vw",
+      alt: "The lens from the front",
+      caption: "With the hood on",
+      width: 800,
+      height: 533,
+    },
+  ]}
+/>;
+```
+
+- `aspectRatio` is the frame's shape (default `4 / 3`); each picture fits inside it. Captions are any React node, and the caption area keeps room for the longest, so the gallery never changes height. Give each picture a different `src`: it is the picture's key, so a new list keeps showing the same picture while it's still there, and the first otherwise.
+- The first picture is in the server's HTML and loads straight away, so it can be the page's largest paint. Nothing touches a browser API until someone uses the gallery.
+- Clicking the picture opens it enlarged in a `<dialog>`, using its `srcSet` with `sizes="100vw"` (loaded only when opened). ← and → step, and Escape, × or a click outside closes it. A picture bigger than the window can be shown at 100%: a mouse looks round it by position, a finger drags it.
+- Opening and closing animate with the Web Animations API, except for visitors who ask for reduced motion. A browser that can't animate still opens and closes the view.
 
 ## How it ships
 

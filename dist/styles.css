@@ -247,6 +247,219 @@
   border: 1px solid var(--lv-line);
   background: var(--lv-bg);
 }
+.lv-Gallery-gallery {
+  display: grid;
+  gap: var(--lv-gap-s);
+  margin: 0;
+}
+
+.lv-Gallery-stage {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--lv-line);
+  border-radius: var(--lv-radius);
+  background: var(--lv-surface);
+  user-select: none;
+}
+
+.lv-Gallery-enlarge {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.lv-Gallery-enlarge img,
+.lv-Gallery-viewer img {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.lv-Gallery-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.lv-Gallery-arrow {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  width: 8.5%;
+  height: 57%;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--lv-line);
+  background: color-mix(in srgb, var(--lv-raised) 75%, transparent);
+  backdrop-filter: blur(6px);
+  color: var(--lv-ink);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background 0.15s;
+}
+
+.lv-Gallery-arrow:hover {
+  background: var(--lv-raised);
+}
+
+.lv-Gallery-arrow:disabled {
+  visibility: hidden;
+}
+
+.lv-Gallery-arrow svg {
+  width: 34%;
+  max-width: 20px;
+  height: auto;
+}
+
+.lv-Gallery-prev {
+  left: 0;
+  border-left: 0;
+  border-radius: 0 var(--lv-radius) var(--lv-radius) 0;
+}
+
+.lv-Gallery-next {
+  right: 0;
+  border-right: 0;
+  border-radius: var(--lv-radius) 0 0 var(--lv-radius);
+}
+
+.lv-Gallery-captions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--lv-gap-m);
+  margin: 0;
+  font-size: 14px;
+}
+
+.lv-Gallery-caption {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.lv-Gallery-caption[data-shown="true"] {
+  visibility: visible;
+}
+
+.lv-Gallery-count {
+  grid-column: 2;
+  color: var(--lv-muted);
+  font-family: var(--lv-font-mono);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.lv-Gallery-viewer {
+  box-sizing: border-box;
+  overflow: hidden;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: var(--lv-gap-m);
+  border: 0;
+  background: color-mix(in srgb, var(--lv-bg) 96%, transparent);
+  color: var(--lv-ink);
+  font-family: var(--lv-font);
+  user-select: none;
+}
+
+.lv-Gallery-viewer[open] {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.lv-Gallery-viewer::backdrop {
+  background: transparent;
+}
+
+.lv-Gallery-viewer .lv-Gallery-arrow {
+  width: min(61px, 9vw);
+  height: min(256px, 60%);
+}
+
+.lv-Gallery-viewerStage {
+  position: relative;
+  min-height: 0;
+}
+
+.lv-Gallery-viewerPicture {
+  position: absolute;
+  inset: 0 calc(min(61px, 9vw) + var(--lv-gap-s));
+}
+
+.lv-Gallery-viewerPicture[data-can-full="true"] img {
+  cursor: zoom-in;
+}
+
+.lv-Gallery-viewerPicture[data-full="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  overflow: auto;
+  background: var(--lv-bg);
+  scrollbar-width: none;
+  cursor: zoom-out;
+}
+
+.lv-Gallery-viewerPicture[data-full="true"] img {
+  position: static;
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  cursor: zoom-out;
+}
+
+.lv-Gallery-close {
+  position: absolute;
+  top: var(--lv-gap-s);
+  right: var(--lv-gap-s);
+  z-index: 2;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--lv-line);
+  border-radius: var(--lv-radius);
+  background: color-mix(in srgb, var(--lv-raised) 75%, transparent);
+  color: var(--lv-ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lv-Gallery-enlarge:focus-visible,
+.lv-Gallery-arrow:focus-visible,
+.lv-Gallery-close:focus-visible {
+  outline: 2px solid var(--lv-selected);
+  outline-offset: -4px;
+}
+.lv-Spinner-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--lv-line);
+  border-top-color: var(--lv-selected);
+  border-radius: 50%;
+  animation: lv-Spinner-spin 0.8s linear infinite;
+}
+
+@keyframes lv-Spinner-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
 .lv-KeyLabel-key {
   color: var(--lv-muted);
   font-size: 13px;
@@ -360,21 +573,6 @@
 @media (prefers-reduced-motion: reduce) {
   .lv-Skeleton-skeleton {
     animation: none;
-  }
-}
-.lv-Spinner-spinner {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--lv-line);
-  border-top-color: var(--lv-selected);
-  border-radius: 50%;
-  animation: lv-Spinner-spin 0.8s linear infinite;
-}
-
-@keyframes lv-Spinner-spin {
-  to {
-    transform: rotate(1turn);
   }
 }
 .lv-Stack-stack {

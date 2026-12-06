@@ -1,0 +1,344 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Gallery, type GalleryPicture } from "./Gallery.js";
+
+const pictures: readonly GalleryPicture[] = [
+  { src: "/front.jpg", alt: "Front", caption: "The front, with the hood on" },
+  { src: "/side.jpg", srcSet: "/side-800.jpg 800w, /side-2000.jpg 2000w", alt: "Side" },
+  { src: "/mount.jpg", alt: "Mount", caption: <em>The mount</em> },
+];
+
+const showModal = vi.fn(function showModal(this: HTMLDialogElement) {
+  this.setAttribute("open", "");
+});
+const close = vi.fn(function close(this: HTMLDialogElement) {
+  this.removeAttribute("open");
+});
+
+function stubDialog() {
+  HTMLDialogElement.prototype.showModal = showModal;
+  HTMLDialogElement.prototype.close = close;
+}
+
+function unstubDialog() {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+}
+
+const galleryPicture = () =>
+  within(screen.getByRole("button", { name: /^Enlarge/ })).getByRole("img");
+const dialog = () => screen.getByRole("dialog", { hidden: true });
+const enlarge = () => screen.getByRole("button", { name: /^Enlarge/ });
+const arrow = (name: "Previous picture" | "Next picture") =>
+  within(enlarge().parentElement ?? document.body).getByLabelText(name);
+
+describe("Gallery", () => {
+  beforeEach(stubDialog);
+  afterEach(() => {
+    unstubDialog();
+    showModal.mockClear();
+    close.mockClear();
+  });
+
+  it("shows one picture at a time and steps through them without wrapping round", async () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    const previous = arrow("Previous picture");
+    const next = arrow("Next picture");
+    expect(screen.getByRole("figure", { name: "Lens photos" })).toBeInTheDocument();
+    expect(galleryPicture()).toHaveAttribute("alt", "Front");
+    expect(previous).toBeDisabled();
+    expect(screen.getByText("1 / 3")).toBeInTheDocument();
+
+    await userEvent.click(next);
+    expect(galleryPicture()).toHaveAttribute("alt", "Side");
+    expect(galleryPicture()).toHaveAttribute("srcset", pictures[1]?.srcSet);
+    expect(screen.getByText("2 / 3")).toBeInTheDocument();
+
+    await userEvent.click(next);
+    expect(galleryPicture()).toHaveAttribute("alt", "Mount");
+    expect(next).toBeDisabled();
+    expect(previous).toBeEnabled();
+    expect(screen.getByText("3 / 3")).toBeInTheDocument();
+  });
+
+  it("moves focus to the other arrow when the focused one is disabled at an end", async () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    arrow("Next picture").focus();
+    await userEvent.keyboard("{Enter}{Enter}");
+    expect(galleryPicture()).toHaveAttribute("alt", "Mount");
+    expect(arrow("Previous picture")).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(arrow("Previous picture")).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(arrow("Next picture")).toHaveFocus();
+  });
+
+  it("keeps showing the same picture when the list changes, and the first once it's gone", async () => {
+    const { rerender } = render(<Gallery pictures={pictures} label="Lens photos" />);
+    await userEvent.click(arrow("Next picture"));
+    rerender(<Gallery pictures={pictures.toReversed()} label="Lens photos" />);
+    expect(galleryPicture()).toHaveAttribute("alt", "Side");
+    expect(screen.getByText("2 / 3")).toBeInTheDocument();
+    rerender(
+      <Gallery
+        pictures={[pictures[2], pictures[0]].filter((each) => each !== undefined)}
+        label="Lens photos"
+      />,
+    );
+    expect(galleryPicture()).toHaveAttribute("alt", "Mount");
+    expect(screen.getByText("1 / 2")).toBeInTheDocument();
+  });
+
+  it("keeps every caption in place, hidden from assistive technology unless shown", async () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    const front = screen.getByText("The front, with the hood on");
+    const mount = screen.getByText("The mount").parentElement;
+    expect(front).toHaveAttribute("aria-hidden", "false");
+    expect(mount).toHaveAttribute("aria-hidden", "true");
+
+    await userEvent.click(arrow("Next picture"));
+    await userEvent.click(arrow("Next picture"));
+    expect(front).toHaveAttribute("aria-hidden", "true");
+    expect(mount).toHaveAttribute("aria-hidden", "false");
+  });
+
+  it("hides the arrows and the count for a single picture", () => {
+    render(<Gallery pictures={pictures.slice(0, 1)} label="Lens photos" />);
+    expect(screen.queryAllByLabelText(/(Previous|Next) picture/)).toEqual([]);
+    expect(screen.queryByText("1 / 1")).toBeNull();
+    expect(screen.getByText("The front, with the hood on")).toBeInTheDocument();
+  });
+
+  it("frames pictures at 4 / 3 unless given another shape", () => {
+    const { rerender } = render(<Gallery pictures={pictures} label="Lens photos" />);
+    const stage = () => enlarge().parentElement;
+    expect(stage()).toHaveStyle({ aspectRatio: "4 / 3" });
+    rerender(<Gallery pictures={pictures} label="Lens photos" aspectRatio="16 / 9" />);
+    expect(stage()).toHaveStyle({ aspectRatio: "16 / 9" });
+  });
+
+  it("shows a spinner until the picture loads, and stops it if the picture fails", async () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    expect(within(enlarge()).getByRole("status", { name: "Loading picture" })).toBeInTheDocument();
+    fireEvent.load(galleryPicture());
+    expect(within(enlarge()).queryByRole("status")).toBeNull();
+
+    await userEvent.click(arrow("Next picture"));
+    expect(within(enlarge()).getByRole("status")).toBeInTheDocument();
+    fireEvent.error(galleryPicture());
+    expect(within(enlarge()).queryByRole("status")).toBeNull();
+  });
+
+  it("opens the picture enlarged, with its srcset at the window's width", async () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    await userEvent.click(arrow("Next picture"));
+    await userEvent.click(enlarge());
+    expect(showModal).toHaveBeenCalledOnce();
+    const view = screen.getByRole("dialog", { name: "Side" });
+    const big = within(view).getByRole("img");
+    expect(big).toHaveAttribute("srcset", pictures[1]?.srcSet);
+    expect(big).toHaveAttribute("sizes", "100vw");
+    expect(big).toHaveAttribute("loading", "lazy");
+  });
+
+  it("closes with ×, with a click outside the picture, and with Escape", async () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+
+    await userEvent.click(enlarge());
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(dialog()).not.toHaveAttribute("open");
+    });
+
+    await userEvent.click(enlarge());
+    await userEvent.click(dialog());
+    await waitFor(() => {
+      expect(dialog()).not.toHaveAttribute("open");
+    });
+
+    await userEvent.click(enlarge());
+    within(dialog()).getByRole("button", { name: "Close" }).focus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(dialog()).not.toHaveAttribute("open");
+    });
+    expect(close).toHaveBeenCalledTimes(3);
+  });
+
+  it("gives focus back to the enlarge button on closing", async () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    await userEvent.click(enlarge());
+    within(dialog()).getByRole("button", { name: "Close" }).focus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(enlarge()).toHaveFocus();
+    });
+  });
+
+  it("shows a big picture at 100% and fits it again on a click, a step or the browser closing", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(4000);
+    try {
+      render(<Gallery pictures={pictures} label="Lens photos" />);
+      await userEvent.click(enlarge());
+      const big = () => within(dialog()).getByRole("img", { hidden: true });
+      const area = () => big().parentElement;
+      await userEvent.click(big());
+      expect(area()).toHaveAttribute("data-full", "true");
+      await userEvent.click(big());
+      expect(area()).toHaveAttribute("data-full", "false");
+
+      await userEvent.click(big());
+      await userEvent.keyboard("{ArrowRight}");
+      expect(area()).toHaveAttribute("data-full", "false");
+
+      await userEvent.click(big());
+      expect(area()).toHaveAttribute("data-full", "true");
+      dialog().removeAttribute("open");
+      fireEvent(dialog(), new Event("close"));
+      expect(area()).toHaveAttribute("data-full", "false");
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("closes when the browser cancels the dialog, as the back gesture does", async () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    await userEvent.click(enlarge());
+    const cancel = new Event("cancel", { cancelable: true });
+    fireEvent(dialog(), cancel);
+    expect(cancel.defaultPrevented).toBe(true);
+    await waitFor(() => {
+      expect(dialog()).not.toHaveAttribute("open");
+    });
+  });
+
+  it("steps with the arrow keys inside the enlarged view, stopping at the ends", async () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    await userEvent.click(enlarge());
+    within(dialog()).getByRole("button", { name: "Close" }).focus();
+
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(dialog()).toHaveAccessibleName("Front");
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
+    expect(dialog()).toHaveAccessibleName("Mount");
+    expect(screen.getByText("3 / 3")).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(dialog()).toHaveAccessibleName("Side");
+    expect(galleryPicture()).toHaveAttribute("alt", "Side");
+  });
+
+  it("ignores the arrows and the picture while it is closing", async () => {
+    class PendingAnimation extends EventTarget {
+      finished = new Promise<Animation>(() => undefined);
+      cancel() {
+        return undefined;
+      }
+    }
+    Object.defineProperty(Element.prototype, "animate", {
+      configurable: true,
+      writable: true,
+      value: () => new PendingAnimation(),
+    });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 300 }),
+    );
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    try {
+      render(<Gallery pictures={pictures} label="Lens photos" />);
+      await userEvent.click(enlarge());
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
+      fireEvent.click(within(dialog()).getByLabelText("Next picture"));
+      expect(galleryPicture()).toHaveAttribute("alt", "Front");
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(Element.prototype, "animate");
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("opens and closes in a browser without showModal or animate", async () => {
+    unstubDialog();
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    await userEvent.click(enlarge());
+    expect(dialog()).toHaveAttribute("open");
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(dialog()).not.toHaveAttribute("open");
+    });
+  });
+
+  it("still opens and closes when animate throws", async () => {
+    const animate = vi.fn(() => {
+      throw new Error("Can't animate this");
+    });
+    Element.prototype.animate = animate;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 300 }),
+    );
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    try {
+      render(<Gallery pictures={pictures} label="Lens photos" />);
+      await userEvent.click(enlarge());
+      expect(animate).toHaveBeenCalled();
+      expect(dialog()).toHaveAttribute("open");
+      await userEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
+      await waitFor(() => {
+        expect(dialog()).not.toHaveAttribute("open");
+      });
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(Element.prototype, "animate");
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("renders nothing for no pictures", () => {
+    const { container } = render(<Gallery pictures={[]} label="Lens photos" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("Gallery on the server", () => {
+  it("puts the first picture in the HTML, loaded eagerly, without touching browser APIs", () => {
+    const html = renderToString(<Gallery pictures={pictures} label="Lens photos" />);
+    const firstImg = /<img[^>]*>/.exec(html)?.[0] ?? "";
+    expect(firstImg).toContain('src="/front.jpg"');
+    expect(firstImg).not.toContain("loading");
+    expect(html).toContain("1 / 3");
+    expect(html).toContain("<dialog");
+    expect(html).not.toMatch(/<dialog[^>]* open/);
+  });
+
+  it("hydrates without a mismatch, and stops the spinner for a picture loaded before hydration", async () => {
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(<Gallery pictures={pictures} label="Lens photos" />);
+    document.body.append(container);
+    const consoleError = vi.spyOn(console, "error");
+    const onRecoverableError = vi.fn();
+    vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockImplementation(function complete(
+      this: HTMLImageElement,
+    ) {
+      return this.getAttribute("loading") !== "lazy" && this.src.endsWith("/front.jpg");
+    });
+    try {
+      const root = await act(() =>
+        hydrateRoot(container, <Gallery pictures={pictures} label="Lens photos" />, {
+          onRecoverableError,
+        }),
+      );
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(within(enlarge()).queryByRole("status")).toBeNull();
+      expect(within(dialog()).getByRole("status", { hidden: true })).toBeInTheDocument();
+      act(() => {
+        root.unmount();
+      });
+    } finally {
+      vi.restoreAllMocks();
+      container.remove();
+    }
+  });
+});
