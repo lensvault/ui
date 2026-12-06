@@ -87,11 +87,47 @@ describe("Button", () => {
         <Button variant="icon" aria-label="icon">
           +
         </Button>
+        <Button variant="small">small</Button>
         <Button variant="inline">inline</Button>
       </>,
     );
     const classes = screen.getAllByRole("button").map((button) => button.className);
-    expect(new Set(classes).size).toBe(4);
+    expect(new Set(classes).size).toBe(5);
+  });
+
+  it("acts as a small button in a table row", async () => {
+    const onClick = vi.fn();
+    render(
+      <table>
+        <tbody>
+          <tr>
+            <td>
+              <Button variant="small" onClick={onClick}>
+                Accept
+              </Button>
+            </td>
+          </tr>
+        </tbody>
+      </table>,
+    );
+    const button = screen.getByRole("button", { name: "Accept" });
+    expect(button).toHaveAttribute("type", "button");
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("gives a small link the same look as a small button", () => {
+    render(
+      <>
+        <Button variant="small">Hold</Button>
+        <Button variant="small" href="/raw/1">
+          View raw
+        </Button>
+      </>,
+    );
+    expect(screen.getByRole("link", { name: "View raw" }).className).toBe(
+      screen.getByRole("button", { name: "Hold" }).className,
+    );
   });
 
   it("keeps a class name passed in", () => {

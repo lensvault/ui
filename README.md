@@ -65,6 +65,8 @@ Links have two looks:
 | In a sentence                     | Underlined in the accent colour, so it shows without relying on colour   | (default)         | `className={linkClassName}`      |
 | Lists, tables, breadcrumbs, menus | Ink text, underlined on hover and on keyboard focus, with the focus ring | `variant="quiet"` | `className={quietLinkClassName}` |
 
+Links navigate and buttons act. An action inside a table or a row (View raw, Accept, Hold) is `<Button variant="small">`: a small button with a `muted` border and no fill, so it doesn't look like a link. Its border is the only thing that shows it's a control, so a theme's `muted` must reach 3:1 contrast against `bg`, `surface` and `raised` (WCAG 1.4.11).
+
 ## How it ships
 
 The built package (`dist/`: JavaScript, type declarations and `styles.css`) is committed. pnpm 10 won't run a git dependency's build script unless every site adds it to `onlyBuiltDependencies`, and building on install would also pull in all the dev tools. CI fails if `dist/` doesn't match a fresh build, so run `pnpm bundle` and commit `dist/` with each change. The script is deliberately not called `build`, because npm prepares (installs the dev tools of) any git dependency with a `build`, `prepare` or install script.

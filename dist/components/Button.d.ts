@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
-export type ButtonVariant = "normal" | "primary" | "icon" | "inline";
+export type ButtonVariant = "normal" | "primary" | "icon" | "small" | "inline";
 interface ButtonLookProps {
     variant?: ButtonVariant;
     children?: ReactNode;

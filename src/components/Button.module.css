@@ -41,6 +41,18 @@
   padding: 0;
 }
 
+.small {
+  min-height: 0;
+  padding: 1px 8px;
+  border-color: var(--lv-muted);
+  background: none;
+  font-size: 0.875em;
+}
+
+.small:hover {
+  border-color: var(--lv-ink);
+}
+
 .inline {
   min-height: 0;
   padding: 2px 4px;

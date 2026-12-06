@@ -71,6 +71,7 @@ var Button_module_default = {
 	button: "lv-Button-button",
 	primary: "lv-Button-primary",
 	icon: "lv-Button-icon",
+	small: "lv-Button-small",
 	inline: "lv-Button-inline"
 };
 // src/components/cx.ts
@@ -87,6 +88,7 @@ var variantClass$1 = {
 	normal: void 0,
 	primary: Button_module_default.primary,
 	icon: Button_module_default.icon,
+	small: Button_module_default.small,
 	inline: Button_module_default.inline
 };
 function Button(props) {
