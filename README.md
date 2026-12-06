@@ -9,10 +9,10 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 1. Install it at a tag:
 
    ```sh
-   pnpm add github:lensvault/ui#v0.1.0
+   pnpm add github:lensvault/ui#v0.3.0
    ```
 
-   (`npm install github:lensvault/ui#v0.1.0` works the same way.)
+   (`npm install github:lensvault/ui#v0.3.0` works the same way.)
 
 2. Define the site's theme. A missing token is a type error:
 
@@ -64,6 +64,8 @@ Links have two looks:
 | --------------------------------- | ------------------------------------------------------------------------ | ----------------- | -------------------------------- |
 | In a sentence                     | Underlined in the accent colour, so it shows without relying on colour   | (default)         | `className={linkClassName}`      |
 | Lists, tables, breadcrumbs, menus | Ink text, underlined on hover and on keyboard focus, with the focus ring | `variant="quiet"` | `className={quietLinkClassName}` |
+
+A quiet link has no colour or underline at rest, so its position has to mark it as a link (WCAG 1.4.1): make it the only text in its table cell, list item or menu item. A link among other words in a sentence keeps the default look.
 
 Links navigate and buttons act. An action inside a table or a row (View raw, Accept, Hold) is `<Button variant="small">`: a small button with a `muted` border and no fill, so it doesn't look like a link. It is at least 24px tall, the smallest target WCAG 2.5.8 allows. Its border is the only thing that shows it's a control, so a theme's `muted` must reach 3:1 contrast against `bg`, `surface` and `raised` (WCAG 1.4.11).
 
