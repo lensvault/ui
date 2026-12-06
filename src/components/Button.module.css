@@ -50,7 +50,8 @@
   font-size: 0.875em;
 }
 
-.small:hover {
+.small:hover,
+.small:focus-visible {
   border-color: var(--lv-ink);
 }
 
