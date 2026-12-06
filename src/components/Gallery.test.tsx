@@ -230,6 +230,35 @@ describe("Gallery", () => {
     expect(galleryPicture()).toHaveAttribute("alt", "Side");
   });
 
+  it("ignores the arrows and the picture while it is closing", async () => {
+    class PendingAnimation extends EventTarget {
+      finished = new Promise<Animation>(() => undefined);
+      cancel() {
+        return undefined;
+      }
+    }
+    Object.defineProperty(Element.prototype, "animate", {
+      configurable: true,
+      writable: true,
+      value: () => new PendingAnimation(),
+    });
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 300 }),
+    );
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    try {
+      render(<Gallery pictures={pictures} label="Lens photos" />);
+      await userEvent.click(enlarge());
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
+      fireEvent.click(within(dialog()).getByLabelText("Next picture"));
+      expect(galleryPicture()).toHaveAttribute("alt", "Front");
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(Element.prototype, "animate");
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("opens and closes in a browser without showModal or animate", async () => {
     unstubDialog();
     render(<Gallery pictures={pictures} label="Lens photos" />);

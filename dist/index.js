@@ -534,6 +534,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 		if (at === lastIndex) return "next";
 	};
 	const step = (by) => {
+		if (closingRef.current) return;
 		const to = Math.min(Math.max(index + by, 0), lastIndex);
 		const focused = document.activeElement;
 		const disablesFocused = focused instanceof HTMLElement && focused.dataset.arrow !== void 0 && focused.dataset.arrow === arrowAt(to);
@@ -615,6 +616,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 		}
 	};
 	const toggleFull = (event) => {
+		if (closingRef.current) return;
 		const box = event.currentTarget;
 		const img = bigRef.current;
 		if (atFull) {

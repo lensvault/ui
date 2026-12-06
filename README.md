@@ -9,10 +9,10 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 1. Install it at a tag:
 
    ```sh
-   pnpm add github:lensvault/ui#v0.3.0
+   pnpm add github:lensvault/ui#v0.4.0
    ```
 
-   (`npm install github:lensvault/ui#v0.3.0` works the same way.)
+   (`npm install github:lensvault/ui#v0.4.0` works the same way.)
 
 2. Define the site's theme. A missing token is a type error:
 
