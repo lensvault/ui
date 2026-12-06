@@ -275,6 +275,8 @@
 .lv-Gallery-viewer img {
   position: absolute;
   inset: 0;
+  width: auto;
+  height: auto;
   margin: auto;
   max-width: 100%;
   max-height: 100%;
