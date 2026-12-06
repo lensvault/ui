@@ -1,5 +1,6 @@
-import { jsx, jsxs } from "react/jsx-runtime";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 // src/theme/theme.ts
 var tokenNames = [
 	"bg",
@@ -408,6 +409,359 @@ function FilePicker({ file, onChange, accept, buttonText = "Choose a file", hint
 		]
 	});
 }
+var Gallery_module_default = {
+	gallery: "lv-Gallery-gallery",
+	stage: "lv-Gallery-stage",
+	enlarge: "lv-Gallery-enlarge",
+	viewer: "lv-Gallery-viewer",
+	loading: "lv-Gallery-loading",
+	arrow: "lv-Gallery-arrow",
+	prev: "lv-Gallery-prev",
+	next: "lv-Gallery-next",
+	captions: "lv-Gallery-captions",
+	caption: "lv-Gallery-caption",
+	count: "lv-Gallery-count",
+	viewerStage: "lv-Gallery-viewerStage",
+	viewerPicture: "lv-Gallery-viewerPicture",
+	close: "lv-Gallery-close"
+};
+var Spinner_module_default = {
+	spinner: "lv-Spinner-spinner",
+	spin: "lv-Spinner-spin"
+};
+// src/components/Spinner.tsx
+function Spinner({ label = "Loading" }) {
+	return /* @__PURE__ */ jsx("span", {
+		className: Spinner_module_default.spinner,
+		role: "status",
+		"aria-label": label
+	});
+}
+// src/components/Gallery.tsx
+var zoomMs = 280;
+var morphMs = 260;
+var longestCloseMs = 600;
+var easing = "cubic-bezier(.2,.7,.2,1)";
+var edgeShare = .08;
+function Chevron({ left = false }) {
+	return /* @__PURE__ */ jsx("svg", {
+		viewBox: "0 0 14 14",
+		"aria-hidden": "true",
+		children: /* @__PURE__ */ jsx("path", {
+			d: left ? "M9 1.5 3.5 7 9 12.5" : "M5 1.5 10.5 7 5 12.5",
+			fill: "none",
+			stroke: "currentColor",
+			strokeWidth: "1.8"
+		})
+	});
+}
+function tryAnimate(element, keyframes, timing) {
+	try {
+		return [element.animate(keyframes, timing)];
+	} catch {
+		return [];
+	}
+}
+function prefersReducedMotion() {
+	return !Reflect.has(window, "matchMedia") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+function moveOnto(target, from) {
+	const dx = target.left + target.width / 2 - (from.left + from.width / 2);
+	const dy = target.top + target.height / 2 - (from.top + from.height / 2);
+	return `translate(${String(dx)}px, ${String(dy)}px) scale(${String(target.width / from.width)})`;
+}
+async function settle(animations) {
+	if (animations.length === 0) return;
+	let timer;
+	await Promise.race([Promise.allSettled(animations.map((animation) => animation.finished)), new Promise((resolve) => {
+		timer = setTimeout(resolve, longestCloseMs);
+	})]);
+	clearTimeout(timer);
+}
+function showDialog(dialog) {
+	if (Reflect.has(dialog, "showModal")) dialog.showModal();
+	else dialog.setAttribute("open", "");
+}
+function hideDialog(dialog) {
+	if (Reflect.has(dialog, "close")) dialog.close();
+	else dialog.removeAttribute("open");
+}
+function commitNow(update) {
+	flushSync(update);
+}
+function lookAt(clientX, clientY, box) {
+	const rect = box.getBoundingClientRect();
+	const share = (at, start, size) => Math.min(Math.max((at - start - size * edgeShare) / (size * (1 - 2 * edgeShare)), 0), 1);
+	box.scrollLeft = share(clientX, rect.left, rect.width) * (box.scrollWidth - box.clientWidth);
+	box.scrollTop = share(clientY, rect.top, rect.height) * (box.scrollHeight - box.clientHeight);
+}
+function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
+	const [shownIndex, setShownIndex] = useState(0);
+	const [loaded, setLoaded] = useState(() => /* @__PURE__ */ new Set());
+	const [atFull, setAtFull] = useState(false);
+	const [canFull, setCanFull] = useState(false);
+	const stageRef = useRef(null);
+	const smallRef = useRef(null);
+	const viewerRef = useRef(null);
+	const bigRef = useRef(null);
+	const areaRef = useRef(null);
+	const closingRef = useRef(false);
+	const pointerTypeRef = useRef("mouse");
+	const lastIndex = pictures.length - 1;
+	const index = Math.min(shownIndex, lastIndex);
+	const picture = pictures[index];
+	if (!picture) return null;
+	const smallKey = `small ${picture.src}`;
+	const bigKey = `big ${picture.src}`;
+	const markLoaded = (key) => {
+		setLoaded((keys) => keys.has(key) ? keys : new Set(keys).add(key));
+	};
+	const step = (by) => {
+		setAtFull(false);
+		setShownIndex(Math.min(Math.max(index + by, 0), lastIndex));
+	};
+	const fitsSmaller = () => {
+		const img = bigRef.current;
+		return img !== null && img.naturalWidth > img.clientWidth + 1;
+	};
+	const zoom = (closing, fullRect) => {
+		const dialog = viewerRef.current;
+		const img = bigRef.current;
+		const from = smallRef.current?.getBoundingClientRect();
+		const to = img?.getBoundingClientRect();
+		if (!dialog || !img || !from?.width || !to?.width || prefersReducedMotion()) return [];
+		const timing = {
+			duration: zoomMs,
+			easing,
+			fill: closing ? "forwards" : "none"
+		};
+		const ends = (gallery, enlarged) => closing ? [enlarged, gallery] : [gallery, enlarged];
+		const cover = getComputedStyle(dialog).backgroundColor;
+		const controls = { opacity: fullRect ? [0, 0] : ends(0, 1) };
+		return [
+			...tryAnimate(img, { transform: ends(moveOnto(from, to), fullRect ? moveOnto(fullRect, to) : "none") }, timing),
+			...tryAnimate(dialog, { backgroundColor: ends("transparent", cover) }, timing),
+			...[...dialog.querySelectorAll("button")].flatMap((control) => tryAnimate(control, controls, timing))
+		];
+	};
+	const open = () => {
+		const dialog = viewerRef.current;
+		if (!dialog) return;
+		showDialog(dialog);
+		zoom(false);
+	};
+	const close = async () => {
+		const dialog = viewerRef.current;
+		if (closingRef.current || !dialog?.hasAttribute("open")) return;
+		closingRef.current = true;
+		let moves = [];
+		try {
+			const fullRect = atFull ? bigRef.current?.getBoundingClientRect() : void 0;
+			commitNow(() => {
+				setAtFull(false);
+			});
+			moves = zoom(true, fullRect);
+			await settle(moves);
+		} finally {
+			hideDialog(dialog);
+			for (const move of moves) move.cancel();
+			closingRef.current = false;
+		}
+		if (moves.length > 0) for (const arrow of stageRef.current?.querySelectorAll(":scope > [data-arrow]") ?? []) tryAnimate(arrow, { opacity: [0, 1] }, { duration: 200 });
+	};
+	const morph = (change) => {
+		const img = bigRef.current;
+		const before = img?.getBoundingClientRect();
+		change();
+		const after = img?.getBoundingClientRect();
+		if (!img || !before?.width || !after?.width || prefersReducedMotion()) return;
+		const timing = {
+			duration: morphMs,
+			easing
+		};
+		tryAnimate(img, [{ transform: moveOnto(before, after) }, { transform: "none" }], timing);
+		if (!atFull && areaRef.current) {
+			const cover = getComputedStyle(areaRef.current).backgroundColor;
+			tryAnimate(areaRef.current, { backgroundColor: ["transparent", cover] }, timing);
+		}
+	};
+	const toggleFull = (event) => {
+		const box = event.currentTarget;
+		const img = bigRef.current;
+		if (atFull) {
+			morph(() => {
+				commitNow(() => {
+					setAtFull(false);
+				});
+			});
+			return;
+		}
+		if (event.target !== img) {
+			close();
+			return;
+		}
+		if (!fitsSmaller()) return;
+		const rect = img.getBoundingClientRect();
+		const shareX = (event.clientX - rect.left) / rect.width;
+		const shareY = (event.clientY - rect.top) / rect.height;
+		const { clientX, clientY } = event;
+		morph(() => {
+			commitNow(() => {
+				setAtFull(true);
+			});
+			if (pointerTypeRef.current === "mouse") {
+				lookAt(clientX, clientY, box);
+				return;
+			}
+			const boxRect = box.getBoundingClientRect();
+			box.scrollLeft = shareX * box.scrollWidth - (clientX - boxRect.left);
+			box.scrollTop = shareY * box.scrollHeight - (clientY - boxRect.top);
+		});
+	};
+	const spinner = (key) => !loaded.has(key) && /* @__PURE__ */ jsx("span", {
+		className: Gallery_module_default.loading,
+		children: /* @__PURE__ */ jsx(Spinner, { label: "Loading picture" })
+	});
+	const arrows = pictures.length > 1 && /* @__PURE__ */ jsxs(Fragment, { children: [/* @__PURE__ */ jsx("button", {
+		type: "button",
+		className: cx(Gallery_module_default.arrow, Gallery_module_default.prev),
+		"data-arrow": true,
+		"aria-label": "Previous picture",
+		disabled: index === 0,
+		onClick: () => {
+			step(-1);
+		},
+		children: /* @__PURE__ */ jsx(Chevron, { left: true })
+	}), /* @__PURE__ */ jsx("button", {
+		type: "button",
+		className: cx(Gallery_module_default.arrow, Gallery_module_default.next),
+		"data-arrow": true,
+		"aria-label": "Next picture",
+		disabled: index === lastIndex,
+		onClick: () => {
+			step(1);
+		},
+		children: /* @__PURE__ */ jsx(Chevron, {})
+	})] });
+	const hasCaptions = pictures.some((each) => each.caption !== void 0);
+	return /* @__PURE__ */ jsxs("figure", {
+		className: cx(Gallery_module_default.gallery, className),
+		"aria-label": label,
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				ref: stageRef,
+				className: Gallery_module_default.stage,
+				style: { aspectRatio },
+				children: [/* @__PURE__ */ jsxs("button", {
+					type: "button",
+					className: Gallery_module_default.enlarge,
+					"aria-label": `Enlarge: ${picture.alt}`,
+					onClick: open,
+					children: [spinner(smallKey), /* @__PURE__ */ jsx("img", {
+						ref: (img) => {
+							smallRef.current = img;
+							if (img?.complete && !loaded.has(smallKey)) markLoaded(smallKey);
+						},
+						src: picture.src,
+						srcSet: picture.srcSet,
+						sizes: picture.sizes,
+						width: picture.width,
+						height: picture.height,
+						alt: picture.alt,
+						draggable: false,
+						onLoad: () => {
+							markLoaded(smallKey);
+						},
+						onError: () => {
+							markLoaded(smallKey);
+						}
+					}, picture.src)]
+				}), arrows]
+			}),
+			(hasCaptions || pictures.length > 1) && /* @__PURE__ */ jsxs("figcaption", {
+				className: Gallery_module_default.captions,
+				children: [hasCaptions && pictures.map((each, eachIndex) => /* @__PURE__ */ jsx("span", {
+					className: Gallery_module_default.caption,
+					"aria-hidden": eachIndex !== index,
+					"data-shown": eachIndex === index,
+					children: each.caption
+				}, each.src)), pictures.length > 1 && /* @__PURE__ */ jsx("span", {
+					className: Gallery_module_default.count,
+					children: `${String(index + 1)} / ${String(pictures.length)}`
+				})]
+			}),
+			/* @__PURE__ */ jsxs("dialog", {
+				ref: viewerRef,
+				className: Gallery_module_default.viewer,
+				"aria-label": picture.alt,
+				onCancel: (event) => {
+					event.preventDefault();
+					close();
+				},
+				onKeyDown: (event) => {
+					if (event.key === "ArrowLeft") step(-1);
+					if (event.key === "ArrowRight") step(1);
+					if (event.key === "Escape") {
+						event.preventDefault();
+						close();
+					}
+				},
+				onClick: (event) => {
+					if (event.target === event.currentTarget) close();
+				},
+				children: [/* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: Gallery_module_default.close,
+					"aria-label": "Close",
+					onClick: () => {
+						close();
+					},
+					children: "×"
+				}), /* @__PURE__ */ jsxs("div", {
+					className: Gallery_module_default.viewerStage,
+					onClick: (event) => {
+						if (event.target === event.currentTarget) close();
+					},
+					children: [/* @__PURE__ */ jsxs("div", {
+						ref: areaRef,
+						className: Gallery_module_default.viewerPicture,
+						"data-full": atFull,
+						"data-can-full": canFull,
+						onClick: toggleFull,
+						onPointerDown: (event) => {
+							pointerTypeRef.current = event.pointerType;
+						},
+						onPointerEnter: () => {
+							setCanFull(fitsSmaller());
+						},
+						onPointerMove: (event) => {
+							if (atFull && event.pointerType === "mouse") lookAt(event.clientX, event.clientY, event.currentTarget);
+						},
+						children: [spinner(bigKey), /* @__PURE__ */ jsx("img", {
+							ref: (img) => {
+								bigRef.current = img;
+								if (img?.complete && !loaded.has(bigKey)) markLoaded(bigKey);
+							},
+							src: picture.src,
+							srcSet: picture.srcSet,
+							sizes: picture.srcSet === void 0 ? void 0 : "100vw",
+							alt: picture.alt,
+							loading: "lazy",
+							draggable: false,
+							onLoad: () => {
+								markLoaded(bigKey);
+								setCanFull(fitsSmaller());
+							},
+							onError: () => {
+								markLoaded(bigKey);
+							}
+						}, picture.src)]
+					}), arrows]
+				})]
+			})
+		]
+	});
+}
 var KeyLabel_module_default = { key: "lv-KeyLabel-key" };
 // src/components/KeyLabel.tsx
 function KeyLabel({ children }) {
@@ -548,18 +902,6 @@ function Skeleton({ widthPercent = 100, heightPx }) {
 		}
 	});
 }
-var Spinner_module_default = {
-	spinner: "lv-Spinner-spinner",
-	spin: "lv-Spinner-spin"
-};
-// src/components/Spinner.tsx
-function Spinner({ label = "Loading" }) {
-	return /* @__PURE__ */ jsx("span", {
-		className: Spinner_module_default.spinner,
-		role: "status",
-		"aria-label": label
-	});
-}
 var Stack_module_default = {
 	stack: "lv-Stack-stack",
 	row: "lv-Stack-row",
@@ -642,4 +984,4 @@ function Toggle({ checked, onChange, disabled = false, children, ...rest }) {
 		}), /* @__PURE__ */ jsx("span", { children })]
 	});
 }
-export { Button, Card, Code, Columns, Details, Field, FilePicker, KeyLabel, Link, Notice, Popover, Progress, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, themeCss, tokenNames, varNames, vars };
+export { Button, Card, Code, Columns, Details, Field, FilePicker, Gallery, KeyLabel, Link, Notice, Popover, Progress, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, themeCss, tokenNames, varNames, vars };

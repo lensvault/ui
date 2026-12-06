@@ -58,6 +58,33 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 
 Links inside a site go through its router. `Link` is a plain `<a>`; wrap the router's own link with `className={linkClassName}` to get the same look.
 
+`Gallery` shows one picture at a time in a fixed frame, with ‹ and › to step through them and an "n / total" count:
+
+```tsx
+import { Gallery } from "@lensvault/ui";
+
+<Gallery
+  label="Photos of the lens"
+  aspectRatio="3 / 2"
+  pictures={[
+    {
+      src: "/lens-800.jpg",
+      srcSet: "/lens-800.jpg 800w, /lens-2000.jpg 2000w",
+      sizes: "(min-width: 760px) 720px, 100vw",
+      alt: "The lens from the front",
+      caption: "With the hood on",
+      width: 800,
+      height: 533,
+    },
+  ]}
+/>;
+```
+
+- `aspectRatio` is the frame's shape (default `4 / 3`); each picture fits inside it. Captions are any React node, and the caption area keeps room for the longest, so the gallery never changes height. Give each picture a different `src`: it is the picture's key.
+- The first picture is in the server's HTML and loads straight away, so it can be the page's largest paint. Nothing touches a browser API until someone uses the gallery.
+- Clicking the picture opens it enlarged in a `<dialog>`, using its `srcSet` with `sizes="100vw"` (loaded only when opened). ← and → step, and Escape, × or a click outside closes it. A picture bigger than the window can be shown at 100%: a mouse looks round it by position, a finger drags it.
+- Opening and closing animate with the Web Animations API, except for visitors who ask for reduced motion. A browser that can't animate still opens and closes the view.
+
 ## How it ships
 
 The built package (`dist/`: JavaScript, type declarations and `styles.css`) is committed. pnpm 10 won't run a git dependency's build script unless every site adds it to `onlyBuiltDependencies`, and building on install would also pull in all the dev tools. CI fails if `dist/` doesn't match a fresh build, so run `pnpm bundle` and commit `dist/` with each change. The script is deliberately not called `build`, because npm prepares (installs the dev tools of) any git dependency with a `build`, `prepare` or install script.

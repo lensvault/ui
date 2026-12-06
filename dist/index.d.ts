@@ -9,6 +9,7 @@ export { Details } from "./components/Details.js";
 export { Field, type FieldProps } from "./components/Field.js";
 export { type FieldControlIds } from "./components/field-control.js";
 export { FilePicker, type FilePickerProps } from "./components/FilePicker.js";
+export { Gallery, type GalleryPicture, type GalleryProps } from "./components/Gallery.js";
 export { KeyLabel } from "./components/KeyLabel.js";
 export { Link, linkClassName, type LinkProps } from "./components/Link.js";
 export { Notice } from "./components/Notice.js";
