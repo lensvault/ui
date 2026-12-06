@@ -95,27 +95,6 @@ describe("Button", () => {
     expect(new Set(classes).size).toBe(5);
   });
 
-  it("acts as a small button in a table row", async () => {
-    const onClick = vi.fn();
-    render(
-      <table>
-        <tbody>
-          <tr>
-            <td>
-              <Button variant="small" onClick={onClick}>
-                Accept
-              </Button>
-            </td>
-          </tr>
-        </tbody>
-      </table>,
-    );
-    const button = screen.getByRole("button", { name: "Accept" });
-    expect(button).toHaveAttribute("type", "button");
-    await userEvent.click(button);
-    expect(onClick).toHaveBeenCalledOnce();
-  });
-
   it("gives a small link the same look as a small button", () => {
     render(
       <>

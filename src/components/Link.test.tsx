@@ -46,15 +46,9 @@ describe("Link", () => {
     expect(link).not.toHaveClass(linkClassName);
   });
 
-  it("gives router links the quiet look through its class name", () => {
-    render(
-      <a href="/lenses" className={quietLinkClassName}>
-        Lenses
-      </a>,
-    );
+  it("exports a quiet class name for router links, apart from the default one", () => {
     expect(quietLinkClassName).not.toBe("");
     expect(quietLinkClassName).not.toBe(linkClassName);
-    expect(screen.getByRole("link", { name: "Lenses" })).toHaveClass(quietLinkClassName);
   });
 
   it("lets the caller choose the target", () => {
