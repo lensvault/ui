@@ -41,6 +41,20 @@
   padding: 0;
 }
 
+.lv-Button-small {
+  box-sizing: border-box;
+  min-height: 24px;
+  padding: 1px 8px;
+  border-color: var(--lv-muted);
+  background: none;
+  font-size: 0.875em;
+}
+
+.lv-Button-small:hover,
+.lv-Button-small:focus-visible {
+  border-color: var(--lv-ink);
+}
+
 .lv-Button-inline {
   min-height: 0;
   padding: 2px 4px;
@@ -156,6 +170,23 @@
 }
 
 .lv-Link-link:focus-visible {
+  outline: 2px solid var(--lv-selected);
+  outline-offset: 2px;
+}
+
+.lv-Link-quiet {
+  color: var(--lv-ink);
+  text-decoration: none;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.lv-Link-quiet:hover,
+.lv-Link-quiet:focus-visible {
+  text-decoration-line: underline;
+}
+
+.lv-Link-quiet:focus-visible {
   outline: 2px solid var(--lv-selected);
   outline-offset: 2px;
 }

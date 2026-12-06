@@ -87,11 +87,26 @@ describe("Button", () => {
         <Button variant="icon" aria-label="icon">
           +
         </Button>
+        <Button variant="small">small</Button>
         <Button variant="inline">inline</Button>
       </>,
     );
     const classes = screen.getAllByRole("button").map((button) => button.className);
-    expect(new Set(classes).size).toBe(4);
+    expect(new Set(classes).size).toBe(5);
+  });
+
+  it("gives a small link the same look as a small button", () => {
+    render(
+      <>
+        <Button variant="small">Hold</Button>
+        <Button variant="small" href="/raw/1">
+          View raw
+        </Button>
+      </>,
+    );
+    expect(screen.getByRole("link", { name: "View raw" }).className).toBe(
+      screen.getByRole("button", { name: "Hold" }).className,
+    );
   });
 
   it("keeps a class name passed in", () => {

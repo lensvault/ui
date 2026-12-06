@@ -3,12 +3,13 @@ import s from "./Button.module.css";
 import { cx } from "./cx.js";
 import { isExternalHref } from "./is-external-href.js";
 
-export type ButtonVariant = "normal" | "primary" | "icon" | "inline";
+export type ButtonVariant = "normal" | "primary" | "icon" | "small" | "inline";
 
 const variantClass: Record<ButtonVariant, string | undefined> = {
   normal: undefined,
   primary: s.primary,
   icon: s.icon,
+  small: s.small,
   inline: s.inline,
 };
 

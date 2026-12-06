@@ -15,3 +15,20 @@
   outline: 2px solid var(--lv-selected);
   outline-offset: 2px;
 }
+
+.quiet {
+  color: var(--lv-ink);
+  text-decoration: none;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.quiet:hover,
+.quiet:focus-visible {
+  text-decoration-line: underline;
+}
+
+.quiet:focus-visible {
+  outline: 2px solid var(--lv-selected);
+  outline-offset: 2px;
+}
