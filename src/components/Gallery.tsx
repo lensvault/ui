@@ -130,6 +130,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     return undefined;
   };
   const step = (by: number) => {
+    if (closingRef.current) return;
     const to = Math.min(Math.max(index + by, 0), lastIndex);
     const focused = document.activeElement;
     const disablesFocused =
@@ -233,6 +234,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   };
 
   const toggleFull = (event: MouseEvent<HTMLDivElement>) => {
+    if (closingRef.current) return;
     const box = event.currentTarget;
     const img = bigRef.current;
     if (atFull) {
