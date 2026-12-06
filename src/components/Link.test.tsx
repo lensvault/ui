@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Link } from "./Link.js";
+import { Link, linkClassName, quietLinkClassName } from "./Link.js";
 
 describe("Link", () => {
   it("opens another site in a new tab", () => {
@@ -26,6 +26,35 @@ describe("Link", () => {
     );
     expect(screen.getByRole("link", { name: "Email" })).not.toHaveAttribute("target");
     expect(screen.getByRole("link", { name: "Call" })).not.toHaveAttribute("target");
+  });
+
+  it("looks like a link in a sentence by default", () => {
+    render(<Link href="/lenses">Lenses</Link>);
+    const link = screen.getByRole("link", { name: "Lenses" });
+    expect(link).toHaveClass(linkClassName);
+    expect(link).not.toHaveClass(quietLinkClassName);
+  });
+
+  it("has a quiet look for lists, tables, breadcrumbs and menus", () => {
+    render(
+      <Link href="/lenses" variant="quiet" className="extra">
+        Lenses
+      </Link>,
+    );
+    const link = screen.getByRole("link", { name: "Lenses" });
+    expect(link).toHaveClass(quietLinkClassName, "extra");
+    expect(link).not.toHaveClass(linkClassName);
+  });
+
+  it("gives router links the quiet look through its class name", () => {
+    render(
+      <a href="/lenses" className={quietLinkClassName}>
+        Lenses
+      </a>,
+    );
+    expect(quietLinkClassName).not.toBe("");
+    expect(quietLinkClassName).not.toBe(linkClassName);
+    expect(screen.getByRole("link", { name: "Lenses" })).toHaveClass(quietLinkClassName);
   });
 
   it("lets the caller choose the target", () => {

@@ -83,7 +83,7 @@ function isExternalHref(href) {
 	return webUrl.test(href);
 }
 // src/components/Button.tsx
-var variantClass = {
+var variantClass$1 = {
 	normal: void 0,
 	primary: Button_module_default.primary,
 	icon: Button_module_default.icon,
@@ -92,7 +92,7 @@ var variantClass = {
 function Button(props) {
 	if (props.href !== void 0) {
 		const { variant = "normal", href, disabled = false, className, children, ...rest } = props;
-		const classes = cx(Button_module_default.button, variantClass[variant], className);
+		const classes = cx(Button_module_default.button, variantClass$1[variant], className);
 		if (disabled) return /* @__PURE__ */ jsx("span", {
 			role: "link",
 			"aria-disabled": "true",
@@ -116,7 +116,7 @@ function Button(props) {
 	const { variant = "normal", className, children, ...rest } = props;
 	return /* @__PURE__ */ jsx("button", {
 		type: "button",
-		className: cx(Button_module_default.button, variantClass[variant], className),
+		className: cx(Button_module_default.button, variantClass$1[variant], className),
 		...rest,
 		children
 	});
@@ -201,13 +201,22 @@ var Details_module_default = {
 	details: "lv-Details-details",
 	summary: "lv-Details-summary"
 };
+var Link_module_default = {
+	link: "lv-Link-link",
+	quiet: "lv-Link-quiet"
+};
 // src/components/Link.tsx
-var linkClassName = { link: "lv-Link-link" }.link ?? "";
-function Link({ href, className, children, ...rest }) {
+var linkClassName = Link_module_default.link ?? "";
+var quietLinkClassName = Link_module_default.quiet ?? "";
+var variantClass = {
+	normal: linkClassName,
+	quiet: quietLinkClassName
+};
+function Link({ href, variant = "normal", className, children, ...rest }) {
 	const external = isExternalHref(href);
 	return /* @__PURE__ */ jsx("a", {
 		href,
-		className: cx(linkClassName, className),
+		className: cx(variantClass[variant], className),
 		...external ? {
 			target: "_blank",
 			rel: "noreferrer"
@@ -642,4 +651,4 @@ function Toggle({ checked, onChange, disabled = false, children, ...rest }) {
 		}), /* @__PURE__ */ jsx("span", { children })]
 	});
 }
-export { Button, Card, Code, Columns, Details, Field, FilePicker, KeyLabel, Link, Notice, Popover, Progress, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, themeCss, tokenNames, varNames, vars };
+export { Button, Card, Code, Columns, Details, Field, FilePicker, KeyLabel, Link, Notice, Popover, Progress, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, quietLinkClassName, themeCss, tokenNames, varNames, vars };

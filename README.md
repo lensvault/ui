@@ -58,6 +58,13 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 
 Links inside a site go through its router. `Link` is a plain `<a>`; wrap the router's own link with `className={linkClassName}` to get the same look.
 
+Links have two looks:
+
+| Where                             | Look                                                                     | `Link`            | Router link                      |
+| --------------------------------- | ------------------------------------------------------------------------ | ----------------- | -------------------------------- |
+| In a sentence                     | Underlined in the accent colour, so it shows without relying on colour   | (default)         | `className={linkClassName}`      |
+| Lists, tables, breadcrumbs, menus | Ink text, underlined on hover and on keyboard focus, with the focus ring | `variant="quiet"` | `className={quietLinkClassName}` |
+
 ## How it ships
 
 The built package (`dist/`: JavaScript, type declarations and `styles.css`) is committed. pnpm 10 won't run a git dependency's build script unless every site adds it to `onlyBuiltDependencies`, and building on install would also pull in all the dev tools. CI fails if `dist/` doesn't match a fresh build, so run `pnpm bundle` and commit `dist/` with each change. The script is deliberately not called `build`, because npm prepares (installs the dev tools of) any git dependency with a `build`, `prepare` or install script.
