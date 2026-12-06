@@ -454,18 +454,18 @@ var morphMs = 260;
 var longestCloseMs = 600;
 var easing = "cubic-bezier(.2,.7,.2,1)";
 var edgeShare = .08;
-function Chevron({ left = false }) {
-	return /* @__PURE__ */ jsx("svg", {
-		viewBox: "0 0 14 14",
-		"aria-hidden": "true",
-		children: /* @__PURE__ */ jsx("path", {
-			d: left ? "M9 1.5 3.5 7 9 12.5" : "M5 1.5 10.5 7 5 12.5",
-			fill: "none",
-			stroke: "currentColor",
-			strokeWidth: "1.8"
-		})
-	});
-}
+var chevron = (path) => /* @__PURE__ */ jsx("svg", {
+	viewBox: "0 0 14 14",
+	"aria-hidden": "true",
+	children: /* @__PURE__ */ jsx("path", {
+		d: path,
+		fill: "none",
+		stroke: "currentColor",
+		strokeWidth: "1.8"
+	})
+});
+var chevronLeft = chevron("M9 1.5 3.5 7 9 12.5");
+var chevronRight = chevron("M5 1.5 10.5 7 5 12.5");
 function tryAnimate(element, keyframes, timing) {
 	try {
 		return [element.animate(keyframes, timing)];
@@ -660,7 +660,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 		onClick: () => {
 			step(-1);
 		},
-		children: /* @__PURE__ */ jsx(Chevron, { left: true })
+		children: chevronLeft
 	}), /* @__PURE__ */ jsx("button", {
 		type: "button",
 		className: cx(Gallery_module_default.arrow, Gallery_module_default.next),
@@ -670,7 +670,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 		onClick: () => {
 			step(1);
 		},
-		children: /* @__PURE__ */ jsx(Chevron, {})
+		children: chevronRight
 	})] });
 	const hasCaptions = pictures.some((each) => each.caption !== void 0);
 	return /* @__PURE__ */ jsxs("figure", {

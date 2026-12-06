@@ -29,18 +29,13 @@ const longestCloseMs = 600;
 const easing = "cubic-bezier(.2,.7,.2,1)";
 const edgeShare = 0.08;
 
-function Chevron({ left = false }: Readonly<{ left?: boolean }>) {
-  return (
-    <svg viewBox="0 0 14 14" aria-hidden="true">
-      <path
-        d={left ? "M9 1.5 3.5 7 9 12.5" : "M5 1.5 10.5 7 5 12.5"}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      />
-    </svg>
-  );
-}
+const chevron = (path: string) => (
+  <svg viewBox="0 0 14 14" aria-hidden="true">
+    <path d={path} fill="none" stroke="currentColor" strokeWidth="1.8" />
+  </svg>
+);
+const chevronLeft = chevron("M9 1.5 3.5 7 9 12.5");
+const chevronRight = chevron("M5 1.5 10.5 7 5 12.5");
 
 // Animation is decoration: a browser that can't run one (no `animate`, or a pseudo-element it
 // can't animate) must still open and close the view, so the failure means no animation.
@@ -290,7 +285,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
           step(-1);
         }}
       >
-        <Chevron left />
+        {chevronLeft}
       </button>
       <button
         type="button"
@@ -302,7 +297,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
           step(1);
         }}
       >
-        <Chevron />
+        {chevronRight}
       </button>
     </>
   );
