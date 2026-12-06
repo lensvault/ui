@@ -4,7 +4,7 @@ export interface GalleryPicture {
     readonly srcSet?: string | undefined;
     readonly sizes?: string | undefined;
     readonly alt: string;
-    readonly caption?: ReactNode | undefined;
+    readonly caption?: ReactNode;
     readonly width?: number | undefined;
     readonly height?: number | undefined;
 }

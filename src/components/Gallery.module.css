@@ -154,7 +154,7 @@
   }
 
   .viewer .arrow {
-    height: min(256px, 60%, 43vw);
+    height: min(60%, calc(min(61px, 9vw) * 256 / 61));
   }
 
   .viewerPicture {

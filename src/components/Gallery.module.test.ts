@@ -21,4 +21,9 @@ describe("Gallery.module.css", () => {
       /\.viewerPicture \{\s*position: absolute;\s*inset: 0 calc\(min\(61px, 9vw\) \+ var\(--lv-gap-s\)\);/,
     );
   });
+
+  it("keeps the narrow-window arrows at the same shape as the wide ones", () => {
+    const narrow = /@media \(aspect-ratio <= 3 \/ 2\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+    expect(narrow).toContain("height: min(60%, calc(min(61px, 9vw) * 256 / 61));");
+  });
 });
