@@ -112,6 +112,20 @@ describe("Gallery", () => {
     expect(screen.getByText("The front, with the hood on")).toBeInTheDocument();
   });
 
+  it("takes optional props that may be undefined, as CSS-module classes are", () => {
+    const moduleClass: string | undefined = undefined;
+    const unknownWidth: number | undefined = undefined;
+    render(
+      <Gallery
+        pictures={[{ src: "/front.jpg", alt: "Front", width: unknownWidth, caption: undefined }]}
+        label="Lens photos"
+        aspectRatio={undefined}
+        className={moduleClass}
+      />,
+    );
+    expect(enlarge().parentElement).toHaveStyle({ aspectRatio: "4 / 3" });
+  });
+
   it("frames pictures at 4 / 3 unless given another shape", () => {
     const { rerender } = render(<Gallery pictures={pictures} label="Lens photos" />);
     const stage = () => enlarge().parentElement;
