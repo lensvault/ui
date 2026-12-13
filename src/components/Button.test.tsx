@@ -372,6 +372,25 @@ describe("Button", () => {
     expect(screen.getByText("Close").parentElement).toHaveStyle({ top: "246px" });
   });
 
+  it("places the tooltip again when its text changes", async () => {
+    const { rerender } = render(
+      <Button variant="icon" label="Copy">
+        ×
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Copy" });
+    const rect = vi.spyOn(button, "getBoundingClientRect");
+    rect.mockReturnValue(DOMRect.fromRect({ x: 100, y: 200, width: 40, height: 40 }));
+    await userEvent.hover(button);
+    rect.mockReturnValue(DOMRect.fromRect({ x: 100, y: 300, width: 40, height: 40 }));
+    rerender(
+      <Button variant="icon" label="Copied">
+        ×
+      </Button>,
+    );
+    expect(screen.getByText("Copied").parentElement).toHaveStyle({ top: "346px" });
+  });
+
   it("wraps the control in an element with no box, so a link button flows in a paragraph", () => {
     const css = readFileSync(join(import.meta.dirname, "Tooltip.module.css"), "utf8");
     expect(/\.wrap \{([^}]*)\}/.exec(css)?.[1]?.trim()).toBe("display: contents;");

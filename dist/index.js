@@ -166,7 +166,11 @@ function Tooltip({ label, reason, children }) {
 			window.removeEventListener("scroll", place, true);
 			if (inTopLayer && tip.matches(":popover-open")) tip.hidePopover();
 		};
-	}, [shown]);
+	}, [
+		shown,
+		label,
+		reason
+	]);
 	return /* @__PURE__ */ jsxs("span", {
 		ref: wrapRef,
 		className: Tooltip_module_default.wrap,

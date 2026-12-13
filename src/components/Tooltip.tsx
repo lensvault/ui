@@ -114,7 +114,7 @@ export function Tooltip({
       window.removeEventListener("scroll", place, true);
       if (inTopLayer && tip.matches(":popover-open")) tip.hidePopover();
     };
-  }, [shown]);
+  }, [shown, label, reason]);
 
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- only watches hover, taps and focus around the control inside, so the tip stays while the pointer is over it
