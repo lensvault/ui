@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from "react";
 import { cx } from "./cx.js";
 import { isExternalHref } from "./is-external-href.js";
 import { Link } from "./Link.js";
@@ -31,11 +31,47 @@ const useHydrated = () =>
 
 const relFor = (rel: string, href: string) => (isExternalHref(href) ? `${rel} noreferrer` : rel);
 
-interface PendingLoad {
+interface LoadMove {
   id: number;
   page: number;
   startPageCount: number;
+  startPage: number;
 }
+
+interface LoadState {
+  loading?: LoadMove;
+  moving?: LoadMove;
+}
+
+type LoadAction =
+  | { type: "start"; load: LoadMove }
+  | { type: "settled"; id: number; added: boolean }
+  | { type: "clear" }
+  | { type: "clearMove" };
+
+const loadReducer = (state: LoadState, action: LoadAction): LoadState => {
+  switch (action.type) {
+    case "start":
+      return { loading: action.load };
+    case "settled":
+      if (state.loading?.id !== action.id) return state;
+      return action.added ? { moving: state.loading } : {};
+    case "clear":
+      return {};
+    case "clearMove":
+      return state.loading ? { loading: state.loading } : {};
+  }
+};
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+const reportFailure = (error: unknown) => {
+  if (typeof globalThis.reportError === "function") globalThis.reportError(error);
+  else
+    queueMicrotask(() => {
+      throw error;
+    });
+};
 
 const pageNumbers = (count: number) => Array.from({ length: count }, (_, index) => index + 1);
 
@@ -50,15 +86,28 @@ export function Pagination({
   className,
 }: PaginationProps) {
   const hydrated = useHydrated();
-  const [pendingLoad, setPendingLoad] = useState<PendingLoad>();
-  const currentPageRef = useRef(currentPage);
-  const pageCountRef = useRef(pageCount);
-  const latestLoadIdRef = useRef(0);
+  const [{ loading: pendingLoad, moving }, dispatch] = useReducer(loadReducer, {});
+  const loadIdRef = useRef(0);
+  const onChangeRef = useRef(onChange);
+
+  useIsomorphicLayoutEffect(() => {
+    onChangeRef.current = onChange;
+  });
+
+  if (pendingLoad !== undefined && pageCount < pendingLoad.startPageCount) {
+    dispatch({ type: "clear" });
+  } else if (
+    moving !== undefined &&
+    (pageCount < moving.startPageCount || currentPage !== moving.startPage)
+  ) {
+    dispatch({ type: "clearMove" });
+  }
+
+  const moveReady = moving !== undefined && pageCount >= moving.page ? moving : undefined;
 
   useEffect(() => {
-    currentPageRef.current = currentPage;
-    pageCountRef.current = pageCount;
-  });
+    if (moveReady) onChangeRef.current(moveReady.page);
+  }, [moveReady]);
 
   if (noScript && !hydrated) {
     return (
@@ -77,35 +126,28 @@ export function Pagination({
     );
   }
 
-  const loadingPage =
-    pendingLoad !== undefined && pageCount >= pendingLoad.startPageCount
-      ? pendingLoad.page
-      : undefined;
+  const loadingPage = pendingLoad?.page;
   const loading = loadingPage !== undefined;
   const onFirst = currentPage <= 1;
   const onLast = currentPage >= pageCount;
   const nextUnavailable = onLast && (!hasMore || loading);
 
   const loadMore = () => {
-    const id = latestLoadIdRef.current + 1;
-    latestLoadIdRef.current = id;
-    const load = { id, page: pageCount + 1, startPageCount: pageCount };
-    const startedOnPage = currentPageRef.current;
-    const result = onLoadMore();
-    setPendingLoad(load);
-    void Promise.resolve(result)
+    loadIdRef.current += 1;
+    const id = loadIdRef.current;
+    dispatch({
+      type: "start",
+      load: { id, page: pageCount + 1, startPageCount: pageCount, startPage: currentPage },
+    });
+    new Promise<boolean>((resolve) => {
+      resolve(onLoadMore());
+    })
       .then((added) => {
-        const stillCurrent =
-          latestLoadIdRef.current === id &&
-          pageCountRef.current >= load.startPageCount &&
-          currentPageRef.current === startedOnPage;
-        if (added && stillCurrent) onChange(load.page);
+        dispatch({ type: "settled", id, added });
       })
       .catch((error: unknown) => {
-        reportError(error);
-      })
-      .finally(() => {
-        setPendingLoad((current) => (current?.id === id ? undefined : current));
+        dispatch({ type: "settled", id, added: false });
+        reportFailure(error);
       });
   };
 

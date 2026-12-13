@@ -1,6 +1,6 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -46,6 +46,7 @@ function deferred() {
 describe("Pagination", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("is a labelled nav with a number for each loaded page and the current one marked", () => {
@@ -104,22 +105,25 @@ describe("Pagination", () => {
     const user = userEvent.setup();
     render(<Runs totalPages={3} />);
     await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(await screen.findByText("Showing page 2")).toBeInTheDocument();
     expect(pageButtons()).toEqual(["1", "2"]);
-    expect(screen.getByText("Showing page 2")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Page 1" }));
+    expect(await screen.findByText("Showing page 1")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(await screen.findByText("Showing page 2")).toBeInTheDocument();
     expect(pageButtons()).toEqual(["1", "2"]);
-    expect(screen.getByText("Showing page 2")).toBeInTheDocument();
   });
 
   it("disables the next arrow on the last page once there are no more, and drops the ellipsis", async () => {
     const user = userEvent.setup();
     render(<Runs totalPages={2} />);
     await user.click(screen.getByRole("button", { name: "Next page" }));
-    expect(screen.getByRole("button", { name: "Next page" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Next page" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    });
     expect(screen.queryByText("…")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Page 1" }));
     expect(screen.getByRole("button", { name: "Next page" })).toHaveAttribute(
@@ -145,8 +149,8 @@ describe("Pagination", () => {
       pending.resolve();
       await pending.promise;
     });
+    expect(await screen.findByText("Showing page 2")).toBeInTheDocument();
     expect(pageButtons()).toEqual(["1", "2"]);
-    expect(screen.getByText("Showing page 2")).toBeInTheDocument();
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
     expect(next).toHaveAccessibleName("Next page");
   });
@@ -251,6 +255,7 @@ describe("Pagination", () => {
     };
     const container = document.createElement("div");
     document.body.append(container);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     container.innerHTML = renderToString(<Pagination {...props} />);
     expect(within(container).getByRole("link", { name: "Older" })).toBeInTheDocument();
     act(() => {
@@ -258,6 +263,8 @@ describe("Pagination", () => {
     });
     expect(within(container).queryByRole("link")).not.toBeInTheDocument();
     expect(within(container).getByRole("button", { name: "Page 1" })).toBeInTheDocument();
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
     container.remove();
   });
 
@@ -344,6 +351,175 @@ describe("Pagination", () => {
       await pending.promise;
     });
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("does not move after a reset to the same size as the load started from", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const pending = deferred();
+    const props = { hasMore: true, onChange, onLoadMore: () => pending.promise.then(() => true) };
+    const { rerender } = render(<Pagination {...props} pageCount={1} currentPage={1} />);
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    rerender(<Pagination {...props} pageCount={1} currentPage={1} />);
+    await act(async () => {
+      pending.resolve();
+      await pending.promise;
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("moves once the loaded page arrives after the load settles", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const props = { hasMore: true, onChange, onLoadMore: () => Promise.resolve(true) };
+    const { rerender } = render(<Pagination {...props} pageCount={1} currentPage={1} />);
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(onChange).not.toHaveBeenCalled();
+    rerender(<Pagination {...props} pageCount={2} currentPage={1} />);
+    expect(onChange.mock.calls).toEqual([[2]]);
+  });
+
+  it("never renders a current page beyond the page count while moving", async () => {
+    const user = userEvent.setup();
+    const seen: number[] = [];
+    function Probe() {
+      const [pageCount, setPageCount] = useState(1);
+      const [currentPage, setCurrentPage] = useState(1);
+      seen.push(currentPage - pageCount);
+      return (
+        <Pagination
+          pageCount={pageCount}
+          currentPage={currentPage}
+          hasMore
+          onChange={setCurrentPage}
+          onLoadMore={() => {
+            setPageCount(2);
+            return Promise.resolve(true);
+          }}
+        />
+      );
+    }
+    render(<Probe />);
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Page 2" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
+    expect(Math.max(...seen)).toBeLessThanOrEqual(0);
+  });
+
+  it("does not move or bring the spinner back after a reset then a new load", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const first = deferred();
+    const second = deferred();
+    const loads = [first, second];
+    const props = {
+      hasMore: true,
+      onChange,
+      onLoadMore: () => (loads.shift() ?? second).promise.then(() => loads.length === 1),
+    };
+    const { rerender } = render(<Pagination {...props} pageCount={2} currentPage={2} />);
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Loading page 3");
+    rerender(<Pagination {...props} pageCount={1} currentPage={1} />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    rerender(<Pagination {...props} pageCount={2} currentPage={1} />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    rerender(<Pagination {...props} pageCount={1} currentPage={1} />);
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Loading page 2");
+    await act(async () => {
+      first.resolve();
+      await first.promise;
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("Loading page 2");
+    await act(async () => {
+      second.resolve();
+      await second.promise;
+    });
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    rerender(<Pagination {...props} pageCount={3} currentPage={1} />);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("does not call onChange after unmount, even under StrictMode", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const pending = deferred();
+    const { unmount } = render(
+      <StrictMode>
+        <Pagination
+          pageCount={2}
+          currentPage={2}
+          hasMore
+          onChange={onChange}
+          onLoadMore={() => pending.promise.then(() => true)}
+        />
+      </StrictMode>,
+    );
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    unmount();
+    await act(async () => {
+      pending.resolve();
+      await pending.promise;
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("reports a rejection with a microtask throw when reportError is missing", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("reportError", undefined);
+    const thrown: unknown[] = [];
+    const original = globalThis.queueMicrotask.bind(globalThis);
+    vi.stubGlobal("queueMicrotask", (callback: () => void) => {
+      original(() => {
+        try {
+          callback();
+        } catch (error) {
+          thrown.push(error);
+        }
+      });
+    });
+    const failure = new Error("network down");
+    render(
+      <Pagination
+        pageCount={1}
+        currentPage={1}
+        hasMore
+        onChange={vi.fn()}
+        onLoadMore={() => Promise.reject(failure)}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() => {
+      expect(thrown).toEqual([failure]);
+    });
+  });
+
+  it("reports a synchronous throw from the load and clears the spinner", async () => {
+    const user = userEvent.setup();
+    const reportErrorSpy = vi.fn();
+    vi.stubGlobal("reportError", reportErrorSpy);
+    const failure = new Error("boom");
+    render(
+      <Pagination
+        pageCount={1}
+        currentPage={1}
+        hasMore
+        onChange={vi.fn()}
+        onLoadMore={() => {
+          throw failure;
+        }}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() => {
+      expect(reportErrorSpy).toHaveBeenCalledWith(failure);
+    });
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("keeps noreferrer on external links and adds the rel hints", () => {
