@@ -53,7 +53,7 @@ describe("Table", () => {
         childItems={(lens) => (lens.id === "a" ? [{ ...lens, id: "a2" }] : [])}
       />,
     );
-    expect(screen.getAllByRole("row")[1]).toHaveAccessibleDescription("Show 1 more row");
+    expect(screen.getAllByRole("row")[1]).toHaveAccessibleDescription("1 more row");
   });
 
   it("stays a plain table without child rows", () => {
@@ -75,13 +75,21 @@ describe("Table", () => {
     expect(cells[1]).toHaveAttribute("data-label", "Focal length");
   });
 
-  it("lets left and right arrows scroll a table whose row can't act on them", () => {
+  it("leaves every key to the page in a plain table", () => {
     render(<Table items={lenses} rowKey={(lens) => lens.id} columns={columns} />);
     const row = screen.getAllByRole("row")[1] ?? document.body;
-    expect(fireEvent.keyDown(row, { key: "ArrowRight" })).toBe(true);
-    expect(fireEvent.keyDown(row, { key: "ArrowLeft" })).toBe(true);
-    expect(fireEvent.keyDown(row, { key: "ArrowUp" })).toBe(true);
-    expect(fireEvent.keyDown(row, { key: "ArrowDown" })).toBe(false);
+    for (const key of ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"]) {
+      expect(fireEvent.keyDown(row, { key })).toBe(true);
+    }
+  });
+
+  it("leaves a plain table's rows and links in the tab order as they are", () => {
+    const linkColumns: TableColumn<Lens>[] = [
+      { id: "name", header: "Name", cell: (lens) => <a href={`/${lens.id}`}>{lens.name}</a> },
+    ];
+    render(<Table items={lenses} rowKey={(lens) => lens.id} columns={linkColumns} />);
+    expect(screen.getByRole("link", { name: "Tele" })).not.toHaveAttribute("tabindex");
+    for (const row of screen.getAllByRole("row")) expect(row).not.toHaveAttribute("tabindex");
   });
 
   it("keeps the header in view past 30 rows only", () => {
@@ -296,7 +304,14 @@ describe("Table with expandable rows", () => {
         ),
       },
     ];
-    render(<Table items={offers} rowKey={(offer) => offer.id} columns={controlColumns} />);
+    render(
+      <Table
+        items={offers}
+        rowKey={(offer) => offer.id}
+        columns={controlColumns}
+        childItems={(offer) => offer.others ?? []}
+      />,
+    );
     const otherRow = bodyRows()[1] ?? document.body;
     await waitFor(() => {
       expect(within(otherRow).getByRole("button", { name: "Late" })).toHaveAttribute(
@@ -309,6 +324,63 @@ describe("Table with expandable rows", () => {
     const activeRow = bodyRows()[0] ?? document.body;
     expect(within(activeRow).getByRole("button", { name: "Late" })).not.toHaveAttribute("tabindex");
     expect(activeRow.querySelector("summary")).not.toHaveAttribute("tabindex");
+  });
+
+  it("names the row in what it announces, so expanding a second row is heard", async () => {
+    const user = userEvent.setup();
+    const pairs: Offer[] = [
+      {
+        id: "a",
+        store: "Alpha",
+        priceAud: 1,
+        others: [{ id: "a1", store: "Alpha kit", priceAud: 2 }],
+      },
+      {
+        id: "b",
+        store: "Beta",
+        priceAud: 3,
+        others: [{ id: "b1", store: "Beta kit", priceAud: 4 }],
+      },
+    ];
+    render(
+      <Table
+        items={pairs}
+        rowKey={(offer) => offer.id}
+        columns={offerColumns}
+        childItems={(offer) => offer.others ?? []}
+      />,
+    );
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("status")).toHaveTextContent("Alpha: 1 row shown");
+    await user.keyboard("{End}{ArrowRight}");
+    expect(screen.getByRole("status")).toHaveTextContent("Beta: 1 row shown");
+  });
+
+  it("keeps a page's own tabindex change in another row and restores it when the row is active", async () => {
+    const user = userEvent.setup();
+    render(offerTable);
+    const link = screen.getByRole("link", { name: "JB" });
+    expect(link).toHaveAttribute("tabindex", "-1");
+    link.setAttribute("tabindex", "2");
+    await waitFor(() => {
+      expect(link).toHaveAttribute("tabindex", "-1");
+    });
+    await user.tab();
+    await user.keyboard("{End}");
+    expect(link).toHaveAttribute("tabindex", "2");
+  });
+
+  it("moves focus to the parent when a focused child row is collapsed", async () => {
+    const user = userEvent.setup();
+    const { container } = render(offerTable);
+    await user.tab();
+    await user.keyboard("{ArrowRight}{ArrowDown}");
+    expect(bodyRows()[1]).toHaveFocus();
+    fireEvent.click(container.querySelector(`.${s.caret ?? ""}`) ?? document.body);
+    expect(rowStores()).toEqual(["Camera House", "JB"]);
+    expect(bodyRows()[0]).toHaveFocus();
+    expect(bodyRows()[0]).toHaveAttribute("tabindex", "0");
   });
 
   it("shows every row expanded without JavaScript, as a plain table", () => {
