@@ -9,7 +9,7 @@ const read = (file: string) => readFileSync(join(folder, file), "utf8");
 const cssFiles = files.filter((file) => file.endsWith(".module.css"));
 const componentFiles = files.filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"));
 
-const componentVariables = new Set(["--columns-min"]);
+const componentVariables = new Set(["--columns-min", "--table-bg"]);
 const tokenVariables = new Set(tokenNames.map(cssVariableName));
 
 describe.each(cssFiles)("%s", (file) => {

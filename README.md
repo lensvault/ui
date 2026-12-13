@@ -69,6 +69,32 @@ A quiet link has no colour or underline at rest, so its position has to mark it 
 
 Links navigate and buttons act. An action inside a table or a row (View raw, Accept, Hold) is `<Button variant="small">`: a small button with a `muted` border and no fill, so it doesn't look like a link. It is at least 24px tall, the smallest target WCAG 2.5.8 allows. Its border is the only thing that shows it's a control, so a theme's `muted` must reach 3:1 contrast against `bg`, `surface` and `raised` (WCAG 1.4.11).
 
+`Table` is for anything with rows of the same shape, or that grows:
+
+```tsx
+import { Table } from "@lensvault/ui";
+
+<Table
+  caption="Offers"
+  items={offers}
+  rowKey={(offer) => offer.id}
+  columns={[
+    { id: "store", header: "Store", cell: (offer) => offer.store },
+    { id: "price", header: "Price", cell: (offer) => formatPrice(offer.price) },
+  ]}
+  childItems={(offer) => offer.otherOffers}
+  expandLabel={(offer, others) => `Show ${others.length} more offers from ${offer.store}`}
+/>;
+```
+
+- `childItems` makes a row expandable: a caret at its start shows its children under it, with the same columns and the first cell indented. Children are the same kind of thing as their parent; a row's details go in a modal or on its own page instead. One level only, and every `rowKey` is unique across parents and children. Without `expandLabel` the caret says "Show 2 more rows".
+- The table is one tab stop. ↑ and ↓ (and Home and End) move between rows, → expands, ← collapses or goes to the parent, Enter or Space toggles. The links and buttons of the focused row come next in the tab order; those in other rows are taken out of it.
+- The server's HTML has every row expanded. With JavaScript on, CSS hides the children until their row is expanded, so it hydrates collapsed; without it, every row shows and the carets are hidden.
+- A table wider than its box scrolls inside it, with a fade at the cut edge and a visible scrollbar. The first column stays put, at most 70% of the box wide. Past 30 rows the box is at most 80% of the window high and the header row stays in view.
+- In a box narrower than 600px, rows stack as cards, each cell labelled with its column header, and children sit inside their parent's card. A header that isn't a string needs a `label` on its column for this.
+- Fades and sticky cells are painted in `--table-bg`, which is `bg` by default and `surface` inside a `Card`. Set it on a parent for any other background.
+- `className` goes on the box around the table.
+
 `Gallery` shows one picture at a time in a fixed frame, with ‹ and › to step through them and an "n / total" count:
 
 ```tsx

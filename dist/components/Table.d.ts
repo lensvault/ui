@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { type ReactNode } from "react";
 export interface TableColumn<T> {
     id: string;
     header: ReactNode;
+    label?: string;
     cell: (item: T) => ReactNode;
 }
 export interface TableProps<T> {
@@ -10,5 +11,7 @@ export interface TableProps<T> {
     columns: readonly TableColumn<T>[];
     caption?: ReactNode;
     className?: string;
+    childItems?: (item: T) => readonly T[];
+    expandLabel?: (item: T, children: readonly T[]) => string;
 }
-export declare function Table<T>({ items, rowKey, columns, caption, className }: TableProps<T>): import("react").JSX.Element;
+export declare function Table<T>({ items, rowKey, columns, caption, className, childItems, expandLabel, }: TableProps<T>): import("react").JSX.Element;
