@@ -832,45 +832,58 @@ var Pagination_module_default = {
 // src/components/Pagination.tsx
 var noSubscription$1 = () => () => void 0;
 var useHydrated$1 = () => useSyncExternalStore(noSubscription$1, () => true, () => false);
+var relFor = (rel, href) => isExternalHref(href) ? `${rel} noreferrer` : rel;
 var pageNumbers = (count) => Array.from({ length: count }, (_, index) => index + 1);
 function Pagination({ pageCount, currentPage, hasMore, onChange, onLoadMore, label = "Pages", noScript, className }) {
 	const hydrated = useHydrated$1();
-	const [loadingPage, setLoadingPage] = useState();
-	const movedWhileLoadingRef = useRef(false);
+	const [pendingLoad, setPendingLoad] = useState();
+	const currentPageRef = useRef(currentPage);
+	const pageCountRef = useRef(pageCount);
+	const latestLoadIdRef = useRef(0);
+	useEffect(() => {
+		currentPageRef.current = currentPage;
+		pageCountRef.current = pageCount;
+	});
 	if (noScript && !hydrated) return /* @__PURE__ */ jsxs("nav", {
 		"aria-label": label,
 		className: cx(Pagination_module_default.pagination, text_module_default.text, className),
 		children: [noScript.newerHref !== void 0 && /* @__PURE__ */ jsx(Link, {
 			href: noScript.newerHref,
-			rel: "prev",
+			rel: relFor("prev", noScript.newerHref),
 			children: "Newer"
 		}), noScript.olderHref !== void 0 && /* @__PURE__ */ jsx(Link, {
 			href: noScript.olderHref,
-			rel: "next",
+			rel: relFor("next", noScript.olderHref),
 			children: "Older"
 		})]
 	});
+	const loadingPage = pendingLoad !== void 0 && pageCount >= pendingLoad.startPageCount ? pendingLoad.page : void 0;
 	const loading = loadingPage !== void 0;
 	const onFirst = currentPage <= 1;
 	const onLast = currentPage >= pageCount;
 	const nextUnavailable = onLast && (!hasMore || loading);
-	const goTo = (page) => {
-		if (loading) movedWhileLoadingRef.current = true;
-		onChange(page);
-	};
 	const loadMore = () => {
-		const nextPage = pageCount + 1;
+		const id = latestLoadIdRef.current + 1;
+		latestLoadIdRef.current = id;
+		const load = {
+			id,
+			page: pageCount + 1,
+			startPageCount: pageCount
+		};
+		const startedOnPage = currentPageRef.current;
 		const result = onLoadMore();
-		movedWhileLoadingRef.current = false;
-		setLoadingPage(nextPage);
+		setPendingLoad(load);
 		Promise.resolve(result).then((added) => {
-			if (added && !movedWhileLoadingRef.current) onChange(nextPage);
+			const stillCurrent = latestLoadIdRef.current === id && pageCountRef.current >= load.startPageCount && currentPageRef.current === startedOnPage;
+			if (added && stillCurrent) onChange(load.page);
+		}).catch((error) => {
+			reportError(error);
 		}).finally(() => {
-			setLoadingPage(void 0);
+			setPendingLoad((current) => current?.id === id ? void 0 : current);
 		});
 	};
 	const next = () => {
-		if (!onLast) goTo(currentPage + 1);
+		if (!onLast) onChange(currentPage + 1);
 		else if (!nextUnavailable) loadMore();
 	};
 	return /* @__PURE__ */ jsxs("nav", {
@@ -885,7 +898,7 @@ function Pagination({ pageCount, currentPage, hasMore, onChange, onLoadMore, lab
 					"aria-label": "Previous page",
 					"aria-disabled": onFirst,
 					onClick: () => {
-						if (!onFirst) goTo(currentPage - 1);
+						if (!onFirst) onChange(currentPage - 1);
 					},
 					children: /* @__PURE__ */ jsx("span", {
 						"aria-hidden": "true",
@@ -898,7 +911,7 @@ function Pagination({ pageCount, currentPage, hasMore, onChange, onLoadMore, lab
 					"aria-label": `Page ${String(page)}`,
 					"aria-current": page === currentPage ? "page" : void 0,
 					onClick: () => {
-						if (page !== currentPage) goTo(page);
+						if (page !== currentPage) onChange(page);
 					},
 					children: page
 				}) }, page)),
@@ -912,7 +925,7 @@ function Pagination({ pageCount, currentPage, hasMore, onChange, onLoadMore, lab
 					className: Pagination_module_default.arrow,
 					"aria-label": loading && onLast ? "Loading next page" : "Next page",
 					"aria-disabled": nextUnavailable,
-					"aria-busy": loading || void 0,
+					"aria-busy": loading && onLast || void 0,
 					onClick: next,
 					children: /* @__PURE__ */ jsx("span", {
 						"aria-hidden": "true",

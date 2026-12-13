@@ -1,5 +1,6 @@
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cx } from "./cx.js";
+import { isExternalHref } from "./is-external-href.js";
 import { Link } from "./Link.js";
 import s from "./Pagination.module.css";
 import t from "./text.module.css";
@@ -28,6 +29,14 @@ const useHydrated = () =>
     () => false,
   );
 
+const relFor = (rel: string, href: string) => (isExternalHref(href) ? `${rel} noreferrer` : rel);
+
+interface PendingLoad {
+  id: number;
+  page: number;
+  startPageCount: number;
+}
+
 const pageNumbers = (count: number) => Array.from({ length: count }, (_, index) => index + 1);
 
 export function Pagination({
@@ -41,19 +50,26 @@ export function Pagination({
   className,
 }: PaginationProps) {
   const hydrated = useHydrated();
-  const [loadingPage, setLoadingPage] = useState<number>();
-  const movedWhileLoadingRef = useRef(false);
+  const [pendingLoad, setPendingLoad] = useState<PendingLoad>();
+  const currentPageRef = useRef(currentPage);
+  const pageCountRef = useRef(pageCount);
+  const latestLoadIdRef = useRef(0);
+
+  useEffect(() => {
+    currentPageRef.current = currentPage;
+    pageCountRef.current = pageCount;
+  });
 
   if (noScript && !hydrated) {
     return (
       <nav aria-label={label} className={cx(s.pagination, t.text, className)}>
         {noScript.newerHref !== undefined && (
-          <Link href={noScript.newerHref} rel="prev">
+          <Link href={noScript.newerHref} rel={relFor("prev", noScript.newerHref)}>
             Newer
           </Link>
         )}
         {noScript.olderHref !== undefined && (
-          <Link href={noScript.olderHref} rel="next">
+          <Link href={noScript.olderHref} rel={relFor("next", noScript.olderHref)}>
             Older
           </Link>
         )}
@@ -61,32 +77,40 @@ export function Pagination({
     );
   }
 
+  const loadingPage =
+    pendingLoad !== undefined && pageCount >= pendingLoad.startPageCount
+      ? pendingLoad.page
+      : undefined;
   const loading = loadingPage !== undefined;
   const onFirst = currentPage <= 1;
   const onLast = currentPage >= pageCount;
   const nextUnavailable = onLast && (!hasMore || loading);
 
-  const goTo = (page: number) => {
-    if (loading) movedWhileLoadingRef.current = true;
-    onChange(page);
-  };
-
   const loadMore = () => {
-    const nextPage = pageCount + 1;
+    const id = latestLoadIdRef.current + 1;
+    latestLoadIdRef.current = id;
+    const load = { id, page: pageCount + 1, startPageCount: pageCount };
+    const startedOnPage = currentPageRef.current;
     const result = onLoadMore();
-    movedWhileLoadingRef.current = false;
-    setLoadingPage(nextPage);
+    setPendingLoad(load);
     void Promise.resolve(result)
       .then((added) => {
-        if (added && !movedWhileLoadingRef.current) onChange(nextPage);
+        const stillCurrent =
+          latestLoadIdRef.current === id &&
+          pageCountRef.current >= load.startPageCount &&
+          currentPageRef.current === startedOnPage;
+        if (added && stillCurrent) onChange(load.page);
+      })
+      .catch((error: unknown) => {
+        reportError(error);
       })
       .finally(() => {
-        setLoadingPage(undefined);
+        setPendingLoad((current) => (current?.id === id ? undefined : current));
       });
   };
 
   const next = () => {
-    if (!onLast) goTo(currentPage + 1);
+    if (!onLast) onChange(currentPage + 1);
     else if (!nextUnavailable) loadMore();
   };
 
@@ -100,7 +124,7 @@ export function Pagination({
             aria-label="Previous page"
             aria-disabled={onFirst}
             onClick={() => {
-              if (!onFirst) goTo(currentPage - 1);
+              if (!onFirst) onChange(currentPage - 1);
             }}
           >
             <span aria-hidden="true">‹</span>
@@ -114,7 +138,7 @@ export function Pagination({
               aria-label={`Page ${String(page)}`}
               aria-current={page === currentPage ? "page" : undefined}
               onClick={() => {
-                if (page !== currentPage) goTo(page);
+                if (page !== currentPage) onChange(page);
               }}
             >
               {page}
@@ -132,7 +156,7 @@ export function Pagination({
             className={s.arrow}
             aria-label={loading && onLast ? "Loading next page" : "Next page"}
             aria-disabled={nextUnavailable}
-            aria-busy={loading || undefined}
+            aria-busy={(loading && onLast) || undefined}
             onClick={next}
           >
             <span aria-hidden="true">›</span>

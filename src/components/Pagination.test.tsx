@@ -1,8 +1,9 @@
 import { act, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { useState } from "react";
+import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Pagination, type PaginationProps } from "./Pagination.js";
 
 const pageButtons = () =>
@@ -43,6 +44,10 @@ function deferred() {
 }
 
 describe("Pagination", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("is a labelled nav with a number for each loaded page and the current one marked", () => {
     render(
       <Pagination
@@ -236,17 +241,146 @@ describe("Pagination", () => {
   });
 
   it("swaps the links for page numbers once JavaScript runs", () => {
+    const props = {
+      pageCount: 1,
+      currentPage: 1,
+      hasMore: true,
+      onChange: vi.fn(),
+      onLoadMore: vi.fn(),
+      noScript: { olderHref: "/runs?before=42" },
+    };
+    const container = document.createElement("div");
+    document.body.append(container);
+    container.innerHTML = renderToString(<Pagination {...props} />);
+    expect(within(container).getByRole("link", { name: "Older" })).toBeInTheDocument();
+    act(() => {
+      hydrateRoot(container, <Pagination {...props} />);
+    });
+    expect(within(container).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(container).getByRole("button", { name: "Page 1" })).toBeInTheDocument();
+    container.remove();
+  });
+
+  it("does not move to the loaded page when the site changed the page during the load", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const pending = deferred();
+    const onLoadMore = () => pending.promise.then(() => true);
+    const { rerender } = render(
+      <Pagination
+        pageCount={2}
+        currentPage={2}
+        hasMore
+        onChange={onChange}
+        onLoadMore={onLoadMore}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    rerender(
+      <Pagination
+        pageCount={3}
+        currentPage={1}
+        hasMore
+        onChange={onChange}
+        onLoadMore={onLoadMore}
+      />,
+    );
+    await act(async () => {
+      pending.resolve();
+      await pending.promise;
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("reports a rejected load, clears the spinner and keeps the page", async () => {
+    const user = userEvent.setup();
+    const reportErrorSpy = vi.fn();
+    vi.stubGlobal("reportError", reportErrorSpy);
+    const failure = new Error("network down");
+    const onChange = vi.fn();
     render(
+      <Pagination
+        pageCount={1}
+        currentPage={1}
+        hasMore
+        onChange={onChange}
+        onLoadMore={() => Promise.reject(failure)}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByRole("button", { name: "Next page" })).not.toHaveAttribute("aria-busy");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(reportErrorSpy).toHaveBeenCalledWith(failure);
+  });
+
+  it("ignores a load that settles after the site reset the list", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const pending = deferred();
+    const onLoadMore = () => pending.promise.then(() => true);
+    const { rerender } = render(
+      <Pagination
+        pageCount={5}
+        currentPage={5}
+        hasMore
+        onChange={onChange}
+        onLoadMore={onLoadMore}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    rerender(
+      <Pagination
+        pageCount={1}
+        currentPage={1}
+        hasMore
+        onChange={onChange}
+        onLoadMore={onLoadMore}
+      />,
+    );
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    await act(async () => {
+      pending.resolve();
+      await pending.promise;
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps noreferrer on external links and adds the rel hints", () => {
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(
       <Pagination
         pageCount={1}
         currentPage={1}
         hasMore
         onChange={vi.fn()}
         onLoadMore={vi.fn()}
-        noScript={{ olderHref: "/runs?before=42" }}
+        noScript={{ newerHref: "https://example.org/a", olderHref: "/b" }}
       />,
     );
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Page 1" })).toBeInTheDocument();
+    expect(within(container).getByRole("link", { name: "Newer" })).toHaveAttribute(
+      "rel",
+      "prev noreferrer",
+    );
+    expect(within(container).getByRole("link", { name: "Older" })).toHaveAttribute("rel", "next");
+  });
+
+  it("marks the next arrow busy only while loading from the last page", async () => {
+    const user = userEvent.setup();
+    const pending = deferred();
+    const props = {
+      pageCount: 2,
+      hasMore: true,
+      onChange: vi.fn(),
+      onLoadMore: () => pending.promise.then(() => true),
+    };
+    const { rerender } = render(<Pagination {...props} currentPage={2} />);
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByRole("button", { name: "Loading next page" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+    rerender(<Pagination {...props} currentPage={1} />);
+    expect(screen.getByRole("button", { name: "Next page" })).not.toHaveAttribute("aria-busy");
   });
 });
