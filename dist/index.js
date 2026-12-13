@@ -1149,7 +1149,7 @@ var originalTabIndex = "data-table-tabindex";
 var noSubscription = () => () => void 0;
 var useHydrated = () => useSyncExternalStore(noSubscription, () => true, () => false);
 var countRows = (count) => count === 1 ? "1 row" : `${String(count)} rows`;
-var defaultExpandLabel = (_item, children) => `Show ${countRows(children.length).replace(" ", " more ")}`;
+var defaultExpandLabel = (_item, children) => countRows(children.length).replace(" ", " more ");
 var cardLabel = (column) => column.label ?? (typeof column.header === "string" ? column.header : void 0);
 var caretIcon = /* @__PURE__ */ jsx("svg", {
 	viewBox: "0 0 14 14",
@@ -1174,6 +1174,7 @@ function useScroller() {
 			const { scrollLeft, clientWidth, scrollWidth, clientHeight, offsetWidth, offsetHeight } = scroller;
 			frame.toggleAttribute("data-cut-start", scrollLeft > 0);
 			frame.toggleAttribute("data-cut-end", scrollLeft + clientWidth < scrollWidth - 1);
+			frame.style.setProperty("--table-box-width", px(clientWidth));
 			frame.style.setProperty("--table-scrollbar-width", px(offsetWidth - clientWidth));
 			frame.style.setProperty("--table-scrollbar-height", px(offsetHeight - clientHeight));
 			frame.style.setProperty("--table-head-height", px(head?.offsetHeight ?? 0));
@@ -1194,9 +1195,9 @@ function useScroller() {
 		scrollerRef
 	};
 }
-function keepOneTabStop(body, activeKey) {
+function keepOneTabStop(body, isActive) {
 	for (const row of body.rows) {
-		const active = row.dataset.rowKey === activeKey;
+		const active = isActive(row.dataset.rowKey);
 		for (const control of row.querySelectorAll(tabbable)) {
 			const saved = control.getAttribute(originalTabIndex);
 			if (active && saved !== null) {
@@ -1254,12 +1255,20 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 	const activeKey = rows.some((row) => row.key === chosenKey) ? chosenKey : rows[0]?.key;
 	useEffect(() => {
 		const body = bodyRef.current;
-		if (!body || !hydrated) return;
+		if (!body) return;
+		if (!tree) {
+			keepOneTabStop(body, () => true);
+			return;
+		}
 		const apply = () => {
-			keepOneTabStop(body, activeKey);
+			keepOneTabStop(body, (key) => key === activeKey);
 		};
 		apply();
-		const observer = new MutationObserver(apply);
+		const observer = new MutationObserver((records) => {
+			for (const { attributeName, target } of records) if (attributeName === "tabindex" && target instanceof Element) target.removeAttribute(originalTabIndex);
+			apply();
+			observer.takeRecords();
+		});
 		observer.observe(body, {
 			childList: true,
 			subtree: true,
@@ -1267,26 +1276,35 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 				"href",
 				"contenteditable",
 				"controls",
-				"type"
+				"type",
+				"tabindex"
 			]
 		});
 		return () => {
 			observer.disconnect();
 		};
-	});
-	const toggle = (row) => {
-		const open = !expanded.has(row.key);
-		const next = new Set(expanded);
-		if (open) next.add(row.key);
-		else next.delete(row.key);
-		setExpanded(next);
-		setAnnouncement(`${countRows(row.children.length)} ${open ? "shown" : "hidden"}`);
-	};
+	}, [
+		activeKey,
+		visibleRows,
+		tree
+	]);
 	const focusRow = (index) => {
 		const target = rows[index];
 		if (!target) return;
 		setChosenKey(target.key);
 		bodyRef.current?.rows[index]?.focus();
+	};
+	const toggle = (row, index) => {
+		const open = !expanded.has(row.key);
+		const next = new Set(expanded);
+		if (open) next.add(row.key);
+		else next.delete(row.key);
+		const rowElement = bodyRef.current?.rows[index];
+		const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
+		if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
+		setExpanded(next);
+		const name = rowElement?.cells[0]?.textContent.trim() ?? "";
+		setAnnouncement(`${name}: ${countRows(row.children.length)} ${open ? "shown" : "hidden"}`);
 	};
 	const keyAction = (key, row, index) => {
 		const open = expanded.has(row.key);
@@ -1295,7 +1313,7 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 			focusRow(target);
 		} : void 0;
 		const toggleOwn = row.children.length > 0 ? () => {
-			toggle(row);
+			toggle(row, index);
 		} : void 0;
 		switch (key) {
 			case "ArrowDown": return moveTo(index + 1);
@@ -1310,13 +1328,13 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 		}
 	};
 	const onKeyDown = (event, row, index) => {
-		if (event.target !== event.currentTarget) return;
+		if (!tree || event.target !== event.currentTarget) return;
 		const action = keyAction(event.key, row, index);
 		if (!action) return;
 		event.preventDefault();
 		action();
 	};
-	const leadSpacer = (row) => {
+	const leadSpacer = (row, index) => {
 		if (row.parentKey !== void 0) return /* @__PURE__ */ jsx("span", { className: Table_module_default.childIndent });
 		if (row.children.length === 0) return expandable && /* @__PURE__ */ jsx("span", { className: Table_module_default.caretSpace });
 		return /* @__PURE__ */ jsx("span", {
@@ -1325,7 +1343,7 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 			title: expandLabel(row.item, row.children),
 			onClick: () => {
 				setChosenKey(row.key);
-				toggle(row);
+				toggle(row, index);
 			},
 			children: caretIcon
 		});
@@ -1354,7 +1372,7 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 							ref: bodyRef,
 							children: rows.map((row, index) => /* @__PURE__ */ jsx("tr", {
 								"data-row-key": row.key,
-								tabIndex: hydrated ? row.key === activeKey ? 0 : -1 : void 0,
+								tabIndex: tree ? row.key === activeKey ? 0 : -1 : void 0,
 								"aria-level": tree ? row.parentKey === void 0 ? 1 : 2 : void 0,
 								"aria-setsize": tree ? row.setSize : void 0,
 								"aria-posinset": tree ? row.positionInSet : void 0,
@@ -1371,7 +1389,7 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 									"data-label": cardLabel(column),
 									children: columnIndex === 0 ? /* @__PURE__ */ jsxs("div", {
 										className: Table_module_default.lead,
-										children: [leadSpacer(row), /* @__PURE__ */ jsx("div", { children: column.cell(row.item) })]
+										children: [leadSpacer(row, index), /* @__PURE__ */ jsx("div", { children: column.cell(row.item) })]
 									}) : /* @__PURE__ */ jsx("div", { children: column.cell(row.item) })
 								}, column.id))
 							}, row.key))

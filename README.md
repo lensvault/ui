@@ -87,14 +87,14 @@ import { Table } from "@lensvault/ui";
 />;
 ```
 
-- `childItems` makes a row expandable: a caret at its start shows its children under it, with the same columns and the first cell indented. Children are the same kind of thing as their parent; a row's details go in a modal or on its own page instead. One level only, and every `rowKey` is unique across parents and children. The caret is for the mouse; `expandLabel` describes the row to screen readers. Without it the description is "Show 2 more rows".
-- The table is one tab stop. ↑ and ↓ (and Home and End) move between rows, → expands, ← collapses or goes to the parent, Enter or Space toggles; when ← or → has nothing to do, it scrolls the table sideways. The controls of the focused row (links, buttons, fields, `summary`, editable text) come next in the tab order; those in other rows are taken out of it, including ones added later.
+- `childItems` makes a row expandable: a caret at its start shows its children under it, with the same columns and the first cell indented. Children are the same kind of thing as their parent; a row's details go in a modal or on its own page instead. One level only, and every `rowKey` is unique across parents and children. The caret is for the mouse; `expandLabel` describes the row to screen readers. Without it the description is "2 more rows".
+- A table with expandable rows is one tab stop. ↑ and ↓ (and Home and End) move between rows, → expands, ← collapses or goes to the parent, Enter or Space toggles; when ← or → has nothing to do, it scrolls the table sideways. The controls of the focused row (links, buttons, fields, `summary`, editable text) come next in the tab order; those in other rows are taken out of it, including ones added later.
 - A table with expandable rows is a treegrid to screen readers: each row says its level, its place among its siblings and whether it is expanded, and the table describes the arrow keys. A table without them stays a plain table.
 - The server's HTML has every row expanded. With JavaScript on, CSS hides the children until their row is expanded, so it hydrates collapsed; without it, every row shows, the carets are hidden and the table is a plain table.
-- A table wider than its box scrolls inside it, with a fade at the cut edge and a visible scrollbar. The first column stays put, at most 70% of the box wide. Past 30 rows shown (children of collapsed rows not counted) the box is at most 80% of the window high and the header row stays in view.
-- In a box narrower than 600px, rows stack as cards, each cell labelled with its column header, and children sit inside their parent's card. A header that isn't a string needs a `label` on its column for this.
+- A table wider than its box scrolls inside it, with a fade at the cut edge and a visible scrollbar. The first column stays put, at most 70% of the box. Past 30 rows shown (children of collapsed rows not counted) the box is at most 80% of the window high and the header row stays in view.
+- In a window narrower than 600px, rows stack as cards, each cell labelled with its column header, and children sit inside their parent's card. A header that isn't a string needs a `label` on its column for this.
 - Fades and sticky cells are painted in `--table-bg`, which is `bg` by default, `surface` inside a `Card` and `raised` inside a `Popover` or `Notice`. Other cells are transparent. Set it on a parent for any other background.
-- `className` goes on the box around the table.
+- `className` goes on the box around the table. This is a breaking change: in 0.4.1 and earlier it went on the `<table>`, so a site that styled the table through it has to move those styles.
 
 `Pagination` steps through a list whose length isn't known, such as a feed read newest first with an "older than" key. It shows ‹ 1 2 3 … ›, with a number only for each page already loaded:
 
