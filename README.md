@@ -87,6 +87,36 @@ Labels are one or two words, verb first, with no articles or end punctuation ("S
 
 A disabled button says why in `disabledReason`. With a reason it stays focusable (`aria-disabled` rather than `disabled`), ignores clicks and form submits, shows the reason as a tooltip on hover and keyboard focus, and has it as its description for screen readers. Without one it is natively disabled and skipped by Tab. Escape hides a tooltip until the pointer or focus leaves.
 
+`SegmentedControl` picks one of a few options, such as a filter. It is a group of radio buttons, so arrow keys move the choice and it works in a plain form without JavaScript:
+
+```tsx
+<SegmentedControl
+  label="Mount"
+  name="mount"
+  options={[
+    { value: "all", label: "All" },
+    { value: "rf", label: "Canon RF" },
+  ]}
+  value={mount}
+  onChange={setMount}
+/>
+```
+
+Use a `Select` instead when there are too many options to fit on one line on a phone.
+
+A card grid is `Columns` holding `Card`s: things browsed or acted on one at a time. Cards in a row share its height.
+
+`Facts` shows name and value pairs, as a `<dl>` laid out in columns, each name above its value:
+
+```tsx
+<Facts
+  facts={[
+    { name: "Mount", value: "Canon RF" },
+    { name: "Released", value: "2021" },
+  ]}
+/>
+```
+
 `Gallery` shows one picture at a time in a fixed frame, with ‹ and › to step through them and an "n / total" count:
 
 ```tsx

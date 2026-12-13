@@ -224,6 +224,22 @@
   outline: 2px solid var(--lv-selected);
   outline-offset: 2px;
 }
+.lv-Facts-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
+  gap: var(--lv-gap-m);
+  margin: 0;
+}
+
+.lv-Facts-name {
+  color: var(--lv-muted);
+  font-size: 14px;
+}
+
+.lv-Facts-value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .lv-Field-field {
   display: flex;
   flex-direction: column;
@@ -561,6 +577,49 @@
 
 .lv-Progress-progress::-moz-progress-bar {
   background: var(--lv-selected);
+}
+.lv-SegmentedControl-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  border: 1px solid var(--lv-muted);
+  border-radius: var(--lv-radius-small);
+}
+
+.lv-SegmentedControl-option {
+  position: relative;
+  display: inline-flex;
+}
+
+.lv-SegmentedControl-option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.lv-SegmentedControl-option span {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--lv-control-height) - 2px);
+  padding: 0 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lv-SegmentedControl-option:not(:first-child) span {
+  border-left: 1px solid var(--lv-muted);
+}
+
+.lv-SegmentedControl-option input:checked + span {
+  background: var(--lv-selected);
+  color: var(--lv-selected-ink);
+}
+
+.lv-SegmentedControl-option input:focus-visible + span {
+  outline: 2px solid var(--lv-selected);
+  outline-offset: 2px;
 }
 .lv-input-input {
   box-sizing: border-box;

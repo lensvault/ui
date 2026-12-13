@@ -330,6 +330,24 @@ function Details({ summary, children }) {
 		}), children]
 	});
 }
+var Facts_module_default = {
+	facts: "lv-Facts-facts",
+	name: "lv-Facts-name",
+	value: "lv-Facts-value"
+};
+// src/components/Facts.tsx
+function Facts({ facts, className }) {
+	return /* @__PURE__ */ jsx("dl", {
+		className: cx(text_module_default.text, Facts_module_default.facts, className),
+		children: facts.map((fact) => /* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("dt", {
+			className: Facts_module_default.name,
+			children: fact.name
+		}), /* @__PURE__ */ jsx("dd", {
+			className: Facts_module_default.value,
+			children: fact.value
+		})] }, fact.name))
+	});
+}
 // src/components/field-control.ts
 var FieldControlContext = createContext(void 0);
 function joinIds(...lists) {
@@ -999,6 +1017,31 @@ function Progress({ value, label }) {
 		})]
 	});
 }
+var SegmentedControl_module_default = {
+	group: "lv-SegmentedControl-group",
+	option: "lv-SegmentedControl-option"
+};
+// src/components/SegmentedControl.tsx
+function SegmentedControl({ label, options, value, onChange, name, className }) {
+	const groupId = useId();
+	return /* @__PURE__ */ jsx("div", {
+		role: "radiogroup",
+		"aria-label": label,
+		className: cx(text_module_default.text, SegmentedControl_module_default.group, className),
+		children: options.map((option) => /* @__PURE__ */ jsxs("label", {
+			className: SegmentedControl_module_default.option,
+			children: [/* @__PURE__ */ jsx("input", {
+				type: "radio",
+				name: name ?? groupId,
+				value: option.value,
+				checked: option.value === value,
+				onChange: () => {
+					onChange(option.value);
+				}
+			}), /* @__PURE__ */ jsx("span", { children: option.label })]
+		}, option.value))
+	});
+}
 var input_module_default = {
 	input: "lv-input-input",
 	multiline: "lv-input-multiline"
@@ -1113,4 +1156,4 @@ function Toggle({ checked, onChange, disabled = false, children, ...rest }) {
 		}), /* @__PURE__ */ jsx("span", { children })]
 	});
 }
-export { Button, Card, Code, Columns, Details, Field, FilePicker, Gallery, KeyLabel, Link, Notice, Popover, Progress, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, quietLinkClassName, themeCss, tokenNames, varNames, vars };
+export { Button, Card, Code, Columns, Details, Facts, Field, FilePicker, Gallery, KeyLabel, Link, Notice, Popover, Progress, SegmentedControl, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, quietLinkClassName, themeCss, tokenNames, varNames, vars };
