@@ -58,16 +58,34 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 
 Links inside a site go through its router. `Link` is a plain `<a>`; wrap the router's own link with `className={linkClassName}` to get the same look.
 
-Links have two looks:
+Links have two looks, and both are always underlined:
 
-| Where                             | Look                                                                     | `Link`            | Router link                      |
-| --------------------------------- | ------------------------------------------------------------------------ | ----------------- | -------------------------------- |
-| In a sentence                     | Underlined in the accent colour, so it shows without relying on colour   | (default)         | `className={linkClassName}`      |
-| Lists, tables, breadcrumbs, menus | Ink text, underlined on hover and on keyboard focus, with the focus ring | `variant="quiet"` | `className={quietLinkClassName}` |
+| Where                             | Look                                                                                      | `Link`            | Router link                      |
+| --------------------------------- | ----------------------------------------------------------------------------------------- | ----------------- | -------------------------------- |
+| In a sentence                     | Bold, underlined in the accent colour                                                     | (default)         | `className={linkClassName}`      |
+| Lists, tables, breadcrumbs, menus | Ink text with a thin `muted` underline that turns ink on hover and focus, with focus ring | `variant="quiet"` | `className={quietLinkClassName}` |
 
-A quiet link has no colour or underline at rest, so its position has to mark it as a link (WCAG 1.4.1): make it the only text in its table cell, list item or menu item. A link among other words in a sentence keeps the default look.
+The underline is what marks a link, so it never relies on colour alone (WCAG 1.4.1). A theme's `muted` must reach 3:1 contrast against `bg`, `surface` and `raised` (WCAG 1.4.11), because it draws the quiet underline and the Normal button's border.
 
-Links navigate and buttons act. An action inside a table or a row (View raw, Accept, Hold) is `<Button variant="small">`: a small button with a `muted` border and no fill, so it doesn't look like a link. It is at least 24px tall, the smallest target WCAG 2.5.8 allows. Its border is the only thing that shows it's a control, so a theme's `muted` must reach 3:1 contrast against `bg`, `surface` and `raised` (WCAG 1.4.11).
+Links navigate and buttons act. `Button` comes in four kinds, and none of them is a danger colour; removing things takes friction (a confirm, or typing to confirm) instead:
+
+| `variant`          | Looks like                                       | Use for                                                                     |
+| ------------------ | ------------------------------------------------ | --------------------------------------------------------------------------- |
+| `primary`          | Filled in the accent colour                      | The one main action on a page (at most one), and a modal's confirm          |
+| `normal` (default) | Outlined in `muted`, no fill                     | Every other action                                                          |
+| `link`             | Bold text, no box, underlined on hover           | Minor actions and actions in table rows; it adds no height to the row       |
+| `icon`             | The icon only; `label` names it and is a tooltip | Common, obvious actions only: close, previous and next, the watch eye, copy |
+
+```tsx
+<Button variant="icon" label="Copy short link" onClick={copy}>
+  <CopyIcon aria-hidden="true" />
+</Button>
+<Button disabled disabledReason="Nothing to save yet">Save</Button>
+```
+
+Labels are one or two words, verb first, with no articles or end punctuation ("Save", "Run once", "Add store"). A `link` button is never underlined at rest, which tells it apart from a link.
+
+A disabled button says why in `disabledReason`. With a reason it stays focusable (`aria-disabled` rather than `disabled`), ignores clicks and form submits, shows the reason as a tooltip on hover and keyboard focus, and has it as its description for screen readers. Without one it is natively disabled and skipped by Tab. Escape hides a tooltip until the pointer or focus leaves.
 
 `Gallery` shows one picture at a time in a fixed frame, with ‹ and › to step through them and an "n / total" count:
 

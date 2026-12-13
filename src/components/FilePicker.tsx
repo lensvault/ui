@@ -84,8 +84,8 @@ export function FilePicker({
             {file.name} <span className={s.hint}>{formatFileSize(file.size)}</span>
           </span>
           <Button
-            variant="inline"
-            aria-label={`Remove ${file.name}`}
+            variant="icon"
+            label={`Remove ${file.name}`}
             onClick={() => {
               choose(undefined);
             }}

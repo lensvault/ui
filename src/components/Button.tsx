@@ -1,67 +1,153 @@
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
+import { type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode, useId } from "react";
 import s from "./Button.module.css";
 import { cx } from "./cx.js";
 import { isExternalHref } from "./is-external-href.js";
+import { Tooltip } from "./Tooltip.js";
 
-export type ButtonVariant = "normal" | "primary" | "icon" | "small" | "inline";
+export type ButtonVariant = "primary" | "normal" | "link" | "icon";
 
 const variantClass: Record<ButtonVariant, string | undefined> = {
-  normal: undefined,
   primary: s.primary,
+  normal: s.normal,
+  link: s.link,
   icon: s.icon,
-  small: s.small,
-  inline: s.inline,
 };
 
-interface ButtonLookProps {
-  variant?: ButtonVariant;
+type ButtonKindProps =
+  | { variant?: "primary" | "normal" | "link"; label?: undefined }
+  | { variant: "icon"; label: string };
+
+interface ButtonStateProps {
+  disabled?: boolean;
+  disabledReason?: string;
   children?: ReactNode;
 }
 
-type ButtonAsButtonProps = ButtonLookProps & {
-  href?: undefined;
-} & ButtonHTMLAttributes<HTMLButtonElement>;
+type ButtonAsButtonProps = ButtonStateProps & { href?: undefined } & Omit<
+    ButtonHTMLAttributes<HTMLButtonElement>,
+    "disabled" | "children"
+  >;
 
-type ButtonAsLinkProps = ButtonLookProps & {
-  href: string;
-  disabled?: boolean;
-} & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href">;
+type ButtonAsLinkProps = ButtonStateProps & { href: string } & Omit<
+    AnchorHTMLAttributes<HTMLAnchorElement>,
+    "href" | "children"
+  >;
 
-export type ButtonProps = ButtonAsButtonProps | ButtonAsLinkProps;
+export type ButtonProps = ButtonKindProps & (ButtonAsButtonProps | ButtonAsLinkProps);
+
+interface Look {
+  variant: ButtonVariant;
+  label: string | undefined;
+  reason: string | undefined;
+  className: string | undefined;
+  ariaLabel: string | undefined;
+  describedBy: string | undefined;
+}
+
+function lookOf(
+  { variant, label, reason, className, ariaLabel, describedBy }: Look,
+  reasonId: string,
+) {
+  return {
+    className: cx(s.button, variantClass[variant], className),
+    "aria-label": label ?? ariaLabel,
+    "aria-describedby": cx(describedBy, reason !== undefined && reasonId) || undefined,
+  };
+}
+
+function withTip(
+  control: ReactNode,
+  label: string | undefined,
+  reason: string | undefined,
+  reasonId: string,
+) {
+  if (label === undefined && reason === undefined) return control;
+  return (
+    <Tooltip
+      tip={
+        <>
+          {label !== undefined && <span aria-hidden="true">{label}</span>}
+          {label !== undefined && reason !== undefined && <br />}
+          {reason !== undefined && <span id={reasonId}>{reason}</span>}
+        </>
+      }
+    >
+      {control}
+    </Tooltip>
+  );
+}
 
 export function Button(props: ButtonProps) {
+  const reasonId = useId();
   if (props.href !== undefined) {
-    const { variant = "normal", href, disabled = false, className, children, ...rest } = props;
-    const classes = cx(s.button, variantClass[variant], className);
-    if (disabled) {
-      return (
-        <span
-          role="link"
-          aria-disabled="true"
-          className={classes}
-          aria-label={rest["aria-label"]}
-          title={rest.title}
-          id={rest.id}
-        >
-          {children}
-        </span>
-      );
-    }
-    return (
+    const {
+      variant = "normal",
+      label,
+      disabled = false,
+      disabledReason,
+      href,
+      className,
+      children,
+      "aria-label": ariaLabel,
+      "aria-describedby": describedBy,
+      ...rest
+    } = props;
+    const reason = disabled ? disabledReason : undefined;
+    const look = lookOf({ variant, label, reason, className, ariaLabel, describedBy }, reasonId);
+    const control = disabled ? (
+      <span
+        role="link"
+        aria-disabled="true"
+        tabIndex={reason === undefined ? undefined : 0}
+        title={rest.title}
+        id={rest.id}
+        {...look}
+      >
+        {children}
+      </span>
+    ) : (
       <a
         href={href}
-        className={classes}
         {...(isExternalHref(href) ? { target: "_blank", rel: "noreferrer" } : {})}
         {...rest}
+        {...look}
       >
         {children}
       </a>
     );
+    return withTip(control, label, reason, reasonId);
   }
-  const { variant = "normal", className, children, ...rest } = props;
-  return (
-    <button type="button" className={cx(s.button, variantClass[variant], className)} {...rest}>
+  const {
+    variant = "normal",
+    label,
+    disabled = false,
+    disabledReason,
+    className,
+    children,
+    onClick,
+    "aria-label": ariaLabel,
+    "aria-describedby": describedBy,
+    ...rest
+  } = props;
+  const reason = disabled ? disabledReason : undefined;
+  const look = lookOf({ variant, label, reason, className, ariaLabel, describedBy }, reasonId);
+  const control = (
+    <button
+      type="button"
+      {...rest}
+      {...look}
+      disabled={disabled && reason === undefined}
+      aria-disabled={reason === undefined ? undefined : true}
+      onClick={(event) => {
+        if (disabled) {
+          event.preventDefault();
+          return;
+        }
+        onClick?.(event);
+      }}
+    >
       {children}
     </button>
   );
+  return withTip(control, label, reason, reasonId);
 }

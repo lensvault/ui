@@ -84,22 +84,21 @@ describe("Button", () => {
       <>
         <Button>normal</Button>
         <Button variant="primary">primary</Button>
-        <Button variant="icon" aria-label="icon">
-          +
+        <Button variant="link">link</Button>
+        <Button variant="icon" label="Close">
+          ×
         </Button>
-        <Button variant="small">small</Button>
-        <Button variant="inline">inline</Button>
       </>,
     );
     const classes = screen.getAllByRole("button").map((button) => button.className);
-    expect(new Set(classes).size).toBe(5);
+    expect(new Set(classes).size).toBe(4);
   });
 
-  it("gives a small link the same look as a small button", () => {
+  it("gives a link-kind link the same look as a link-kind button", () => {
     render(
       <>
-        <Button variant="small">Hold</Button>
-        <Button variant="small" href="/raw/1">
+        <Button variant="link">Hold</Button>
+        <Button variant="link" href="/raw/1">
           View raw
         </Button>
       </>,
@@ -107,6 +106,125 @@ describe("Button", () => {
     expect(screen.getByRole("link", { name: "View raw" }).className).toBe(
       screen.getByRole("button", { name: "Hold" }).className,
     );
+  });
+
+  it("names an icon button by its label and shows the label as a tooltip", async () => {
+    render(
+      <Button variant="icon" label="Copy link">
+        <svg aria-hidden="true" />
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Copy link" });
+    expect(button).not.toHaveAccessibleDescription();
+    const tip = screen.getByText("Copy link");
+    expect(tip).not.toBeVisible();
+    await userEvent.hover(button);
+    expect(tip).toBeVisible();
+  });
+
+  it("shows the tooltip on keyboard focus", async () => {
+    render(
+      <Button variant="icon" label="Close">
+        ×
+      </Button>,
+    );
+    await userEvent.tab();
+    expect(screen.getByText("Close")).toBeVisible();
+    await userEvent.tab();
+    expect(screen.getByText("Close")).not.toBeVisible();
+  });
+
+  it("keeps a disabled button with a reason focusable and describes it by the reason", async () => {
+    const onClick = vi.fn();
+    render(
+      <Button disabled disabledReason="Sign in first" onClick={onClick}>
+        Save
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Save" });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).toHaveAccessibleDescription("Sign in first");
+    await userEvent.tab();
+    expect(button).toHaveFocus();
+    await userEvent.click(button);
+    await userEvent.keyboard("{Enter}");
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("doesn't submit a form when disabled with a reason", async () => {
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => {
+      event.preventDefault();
+    });
+    render(
+      <form onSubmit={onSubmit}>
+        <Button type="submit" disabled disabledReason="Fill in a name">
+          Send
+        </Button>
+      </form>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("describes a disabled icon button by its reason and keeps its label as the name", () => {
+    render(
+      <Button variant="icon" label="Next" disabled disabledReason="Last picture">
+        ›
+      </Button>,
+    );
+    expect(screen.getByRole("button", { name: "Next" })).toHaveAccessibleDescription(
+      "Last picture",
+    );
+  });
+
+  it("keeps an existing description alongside the reason", () => {
+    render(
+      <>
+        <p id="hint">Saves the draft</p>
+        <Button aria-describedby="hint" disabled disabledReason="No changes">
+          Save
+        </Button>
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAccessibleDescription(
+      "Saves the draft No changes",
+    );
+  });
+
+  it("lets a disabled link with a reason take focus", async () => {
+    render(
+      <Button href="/stores/new" disabled disabledReason="Admins only">
+        Add store
+      </Button>,
+    );
+    const link = screen.getByRole("link", { name: "Add store" });
+    expect(link).not.toHaveAttribute("href");
+    expect(link).toHaveAccessibleDescription("Admins only");
+    await userEvent.tab();
+    expect(link).toHaveFocus();
+  });
+
+  it("ignores the reason when the button isn't disabled", () => {
+    render(<Button disabledReason="Sign in first">Save</Button>);
+    expect(screen.getByRole("button", { name: "Save" })).not.toHaveAccessibleDescription();
+    expect(screen.queryByText("Sign in first")).not.toBeInTheDocument();
+  });
+
+  it("hides the tooltip on Escape until the pointer leaves", async () => {
+    render(
+      <Button variant="icon" label="Close">
+        ×
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Close" });
+    const tip = screen.getByText("Close");
+    await userEvent.hover(button);
+    await userEvent.keyboard("{Escape}");
+    expect(tip).not.toBeVisible();
+    await userEvent.unhover(button);
+    await userEvent.hover(button);
+    expect(tip).toBeVisible();
   });
 
   it("keeps a class name passed in", () => {

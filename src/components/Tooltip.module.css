@@ -1,0 +1,37 @@
+.wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.tip {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  left: 50%;
+  display: none;
+  width: max-content;
+  max-width: 240px;
+  padding: 2px var(--lv-gap-s);
+  border: 1px solid var(--lv-line);
+  border-radius: var(--lv-radius-small);
+  background: var(--lv-raised);
+  box-shadow: var(--lv-shadow);
+  color: var(--lv-ink);
+  font-family: var(--lv-font);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: center;
+  translate: -50% 0;
+}
+
+.tip::before {
+  content: "";
+  position: absolute;
+  inset: -7px 0 auto;
+  height: 7px;
+}
+
+.shown {
+  display: block;
+}

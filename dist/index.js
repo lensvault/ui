@@ -1,5 +1,5 @@
-import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { flushSync } from "react-dom";
 // src/theme/theme.ts
 var tokenNames = [
@@ -70,10 +70,10 @@ var varNames = mapTokens(cssVariableName);
 var vars = mapTokens((token) => `var(${cssVariableName(token)})`);
 var Button_module_default = {
 	button: "lv-Button-button",
+	normal: "lv-Button-normal",
 	primary: "lv-Button-primary",
-	icon: "lv-Button-icon",
-	small: "lv-Button-small",
-	inline: "lv-Button-inline"
+	link: "lv-Button-link",
+	icon: "lv-Button-icon"
 };
 // src/components/cx.ts
 function cx(...names) {
@@ -84,45 +84,137 @@ var webUrl = /^(?:https?:)?\/\//i;
 function isExternalHref(href) {
 	return webUrl.test(href);
 }
+var Tooltip_module_default = {
+	wrap: "lv-Tooltip-wrap",
+	tip: "lv-Tooltip-tip",
+	shown: "lv-Tooltip-shown"
+};
+// src/components/Tooltip.tsx
+function Tooltip({ tip, children }) {
+	const [hovered, setHovered] = useState(false);
+	const [focused, setFocused] = useState(false);
+	const [dismissed, setDismissed] = useState(false);
+	const active = hovered || focused;
+	useEffect(() => {
+		if (!active) return;
+		const dismissOnEscape = (event) => {
+			if (event.key === "Escape") setDismissed(true);
+		};
+		document.addEventListener("keydown", dismissOnEscape);
+		return () => {
+			document.removeEventListener("keydown", dismissOnEscape);
+		};
+	}, [active]);
+	return /* @__PURE__ */ jsxs("span", {
+		className: Tooltip_module_default.wrap,
+		onMouseEnter: () => {
+			setHovered(true);
+		},
+		onMouseLeave: () => {
+			setHovered(false);
+			setDismissed(false);
+		},
+		onFocus: (event) => {
+			setFocused(event.target.matches(":focus-visible"));
+		},
+		onBlur: () => {
+			setFocused(false);
+			setDismissed(false);
+		},
+		children: [children, /* @__PURE__ */ jsx("span", {
+			className: cx(Tooltip_module_default.tip, active && !dismissed && Tooltip_module_default.shown),
+			children: tip
+		})]
+	});
+}
 // src/components/Button.tsx
 var variantClass$1 = {
-	normal: void 0,
 	primary: Button_module_default.primary,
-	icon: Button_module_default.icon,
-	small: Button_module_default.small,
-	inline: Button_module_default.inline
+	normal: Button_module_default.normal,
+	link: Button_module_default.link,
+	icon: Button_module_default.icon
 };
+function lookOf({ variant, label, reason, className, ariaLabel, describedBy }, reasonId) {
+	return {
+		className: cx(Button_module_default.button, variantClass$1[variant], className),
+		"aria-label": label ?? ariaLabel,
+		"aria-describedby": cx(describedBy, reason !== void 0 && reasonId) || void 0
+	};
+}
+function withTip(control, label, reason, reasonId) {
+	if (label === void 0 && reason === void 0) return control;
+	return /* @__PURE__ */ jsx(Tooltip, {
+		tip: /* @__PURE__ */ jsxs(Fragment, { children: [
+			label !== void 0 && /* @__PURE__ */ jsx("span", {
+				"aria-hidden": "true",
+				children: label
+			}),
+			label !== void 0 && reason !== void 0 && /* @__PURE__ */ jsx("br", {}),
+			reason !== void 0 && /* @__PURE__ */ jsx("span", {
+				id: reasonId,
+				children: reason
+			})
+		] }),
+		children: control
+	});
+}
 function Button(props) {
+	const reasonId = useId();
 	if (props.href !== void 0) {
-		const { variant = "normal", href, disabled = false, className, children, ...rest } = props;
-		const classes = cx(Button_module_default.button, variantClass$1[variant], className);
-		if (disabled) return /* @__PURE__ */ jsx("span", {
+		const { variant = "normal", label, disabled = false, disabledReason, href, className, children, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
+		const reason = disabled ? disabledReason : void 0;
+		const look = lookOf({
+			variant,
+			label,
+			reason,
+			className,
+			ariaLabel,
+			describedBy
+		}, reasonId);
+		return withTip(disabled ? /* @__PURE__ */ jsx("span", {
 			role: "link",
 			"aria-disabled": "true",
-			className: classes,
-			"aria-label": rest["aria-label"],
+			tabIndex: reason === void 0 ? void 0 : 0,
 			title: rest.title,
 			id: rest.id,
+			...look,
 			children
-		});
-		return /* @__PURE__ */ jsx("a", {
+		}) : /* @__PURE__ */ jsx("a", {
 			href,
-			className: classes,
 			...isExternalHref(href) ? {
 				target: "_blank",
 				rel: "noreferrer"
 			} : {},
 			...rest,
+			...look,
 			children
-		});
+		}), label, reason, reasonId);
 	}
-	const { variant = "normal", className, children, ...rest } = props;
-	return /* @__PURE__ */ jsx("button", {
+	const { variant = "normal", label, disabled = false, disabledReason, className, children, onClick, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
+	const reason = disabled ? disabledReason : void 0;
+	const look = lookOf({
+		variant,
+		label,
+		reason,
+		className,
+		ariaLabel,
+		describedBy
+	}, reasonId);
+	return withTip(/* @__PURE__ */ jsx("button", {
 		type: "button",
-		className: cx(Button_module_default.button, variantClass$1[variant], className),
 		...rest,
+		...look,
+		disabled: disabled && reason === void 0,
+		"aria-disabled": reason === void 0 ? void 0 : true,
+		onClick: (event) => {
+			if (disabled) {
+				event.preventDefault();
+				return;
+			}
+			onClick?.(event);
+		},
 		children
-	});
+	}), label, reason, reasonId);
 }
 var Card_module_default = {
 	card: "lv-Card-card",
@@ -409,8 +501,8 @@ function FilePicker({ file, onChange, accept, buttonText = "Choose a file", hint
 						children: formatFileSize(file.size)
 					})
 				] }), /* @__PURE__ */ jsx(Button, {
-					variant: "inline",
-					"aria-label": `Remove ${file.name}`,
+					variant: "icon",
+					label: `Remove ${file.name}`,
 					onClick: () => {
 						choose(void 0);
 					},
