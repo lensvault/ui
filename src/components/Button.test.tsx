@@ -455,8 +455,8 @@ describe("Button", () => {
     supports.mockRestore();
   });
 
-  it("stops Escape only when it hides a visible tooltip", async () => {
-    const onKeyDown = vi.fn();
+  it("lets Escape that hides a tooltip reach the page, so a dialog around it closes", async () => {
+    const onKeyDown = vi.fn((event: KeyboardEvent) => event.defaultPrevented);
     document.addEventListener("keydown", onKeyDown);
     render(
       <Button variant="icon" label="Close">
@@ -464,11 +464,12 @@ describe("Button", () => {
       </Button>,
     );
     const button = screen.getByRole("button", { name: "Close" });
+    const tip = screen.getByText("Close");
     await userEvent.hover(button);
     await userEvent.keyboard("{Escape}");
-    expect(onKeyDown).not.toHaveBeenCalled();
-    await userEvent.keyboard("{Escape}");
+    expect(tip).not.toBeVisible();
     expect(onKeyDown).toHaveBeenCalledOnce();
+    expect(onKeyDown).toHaveReturnedWith(false);
     document.removeEventListener("keydown", onKeyDown);
   });
 

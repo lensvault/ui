@@ -123,10 +123,7 @@ function Tooltip({ label, reason, children }) {
 	useEffect(() => {
 		if (!shown) return;
 		const dismissOnEscape = (event) => {
-			if (event.key !== "Escape") return;
-			event.preventDefault();
-			event.stopPropagation();
-			setDismissed(true);
+			if (event.key === "Escape") setDismissed(true);
 		};
 		document.addEventListener("keydown", dismissOnEscape, true);
 		return () => {
