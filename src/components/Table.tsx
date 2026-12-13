@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -32,13 +33,28 @@ interface Row<T> {
   item: T;
   key: string;
   parentKey?: string;
+  positionInSet: number;
+  setSize: number;
   children: readonly T[];
   lastInGroup: boolean;
   hiddenUntilExpanded: boolean;
 }
 
 const stickyHeaderRows = 30;
-const tabbable = "a[href], button, input, select, textarea, [tabindex]";
+const tabbable = [
+  "a[href]",
+  "area[href]",
+  "button",
+  'input:not([type="hidden"])',
+  "select",
+  "textarea",
+  "iframe",
+  "summary",
+  "audio[controls]",
+  "video[controls]",
+  '[contenteditable]:not([contenteditable="false"])',
+  "[tabindex]",
+].join(", ");
 const originalTabIndex = "data-table-tabindex";
 
 const noSubscription = () => () => undefined;
@@ -62,23 +78,31 @@ const caretIcon = (
   </svg>
 );
 
-function useCutEdges() {
+const px = (size: number) => `${String(size)}px`;
+
+function useScroller() {
   const frameRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const frame = frameRef.current;
     const scroller = scrollerRef.current;
     if (!frame || !scroller) return;
+    const head = scroller.querySelector("thead");
     const update = () => {
-      const { scrollLeft, clientWidth, scrollWidth } = scroller;
+      const { scrollLeft, clientWidth, scrollWidth, clientHeight, offsetWidth, offsetHeight } =
+        scroller;
       frame.toggleAttribute("data-cut-start", scrollLeft > 0);
       frame.toggleAttribute("data-cut-end", scrollLeft + clientWidth < scrollWidth - 1);
+      frame.style.setProperty("--table-scrollbar-width", px(offsetWidth - clientWidth));
+      frame.style.setProperty("--table-scrollbar-height", px(offsetHeight - clientHeight));
+      frame.style.setProperty("--table-head-height", px(head?.offsetHeight ?? 0));
     };
     update();
     scroller.addEventListener("scroll", update, { passive: true });
     const observer = new ResizeObserver(update);
     observer.observe(scroller);
     if (scroller.firstElementChild) observer.observe(scroller.firstElementChild);
+    if (head) observer.observe(head);
     return () => {
       scroller.removeEventListener("scroll", update);
       observer.disconnect();
@@ -88,12 +112,12 @@ function useCutEdges() {
 }
 
 // Only the active row's controls stay in the tab order, so the table is one tab stop. The cells'
-// content is the site's, so its tab order is changed in the DOM and restored when the row is active.
+// content is the site's, so its tab order is changed in the DOM, again whenever the DOM changes,
+// and restored when the row is active.
 function keepOneTabStop(body: HTMLTableSectionElement, activeKey: string | undefined) {
   for (const row of body.rows) {
     const active = row.dataset.rowKey === activeKey;
     for (const control of row.querySelectorAll<HTMLElement>(tabbable)) {
-      if (control.dataset.caret !== undefined) continue;
       const saved = control.getAttribute(originalTabIndex);
       if (active && saved !== null) {
         if (saved === "") control.removeAttribute("tabindex");
@@ -121,31 +145,60 @@ export function Table<T>({
   const [chosenKey, setChosenKey] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
   const bodyRef = useRef<HTMLTableSectionElement>(null);
-  const { frameRef, scrollerRef } = useCutEdges();
+  const { frameRef, scrollerRef } = useScroller();
+  const id = useId();
+  const hintId = `${id}-hint`;
+  const expandLabelId = (positionInSet: number) => `${id}-expand-${String(positionInSet)}`;
 
   const rows: Row<T>[] = [];
-  for (const item of items) {
+  items.forEach((item, itemIndex) => {
     const key = rowKey(item);
     const children = childItems?.(item) ?? [];
-    rows.push({ item, key, children, lastInGroup: false, hiddenUntilExpanded: false });
+    rows.push({
+      item,
+      key,
+      positionInSet: itemIndex + 1,
+      setSize: items.length,
+      children,
+      lastInGroup: false,
+      hiddenUntilExpanded: false,
+    });
     const open = expanded.has(key);
-    if (hydrated && !open) continue;
+    if (hydrated && !open) return;
     children.forEach((child, index) => {
       rows.push({
         item: child,
         key: rowKey(child),
         parentKey: key,
+        positionInSet: index + 1,
+        setSize: children.length,
         children: [],
         lastInGroup: index === children.length - 1,
         hiddenUntilExpanded: !open,
       });
     });
-  }
+  });
   const expandable = rows.some((row) => row.children.length > 0);
+  const tree = expandable && hydrated;
+  const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
   const activeKey = rows.some((row) => row.key === chosenKey) ? chosenKey : rows[0]?.key;
 
   useEffect(() => {
-    if (bodyRef.current) keepOneTabStop(bodyRef.current, activeKey);
+    const body = bodyRef.current;
+    if (!body || !hydrated) return;
+    const apply = () => {
+      keepOneTabStop(body, activeKey);
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(body, {
+      childList: true,
+      subtree: true,
+      attributeFilter: ["href", "contenteditable", "controls", "type"],
+    });
+    return () => {
+      observer.disconnect();
+    };
   });
 
   const toggle = (row: Row<T>) => {
@@ -164,69 +217,77 @@ export function Table<T>({
     bodyRef.current?.rows[index]?.focus();
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, row: Row<T>, index: number) => {
-    const onCaret = event.target instanceof HTMLElement && event.target.dataset.caret !== undefined;
-    if (event.target !== event.currentTarget && !onCaret) return;
-    if (onCaret && (event.key === "Enter" || event.key === " ")) return;
+  const keyAction = (key: string, row: Row<T>, index: number) => {
     const open = expanded.has(row.key);
     const parentIndex = rows.findIndex((each) => each.key === row.parentKey);
-    const toggleOwn = () => {
-      if (row.children.length > 0) toggle(row);
-    };
-    const moves: Record<string, () => void> = {
-      ArrowDown: () => {
-        focusRow(index + 1);
-      },
-      ArrowUp: () => {
-        focusRow(index - 1);
-      },
-      Home: () => {
-        focusRow(0);
-      },
-      End: () => {
-        focusRow(rows.length - 1);
-      },
-      ArrowRight: () => {
-        if (row.children.length > 0 && !open) toggle(row);
-      },
-      ArrowLeft: () => {
-        if (open) toggle(row);
-        else focusRow(parentIndex);
-      },
-      Enter: toggleOwn,
-      " ": toggleOwn,
-    };
-    const move = moves[event.key];
-    if (!move) return;
+    const moveTo = (target: number) =>
+      target >= 0 && target < rows.length && target !== index
+        ? () => {
+            focusRow(target);
+          }
+        : undefined;
+    const toggleOwn =
+      row.children.length > 0
+        ? () => {
+            toggle(row);
+          }
+        : undefined;
+    switch (key) {
+      case "ArrowDown":
+        return moveTo(index + 1);
+      case "ArrowUp":
+        return moveTo(index - 1);
+      case "Home":
+        return moveTo(0);
+      case "End":
+        return moveTo(rows.length - 1);
+      case "ArrowRight":
+        return open ? undefined : toggleOwn;
+      case "ArrowLeft":
+        return open ? toggleOwn : moveTo(parentIndex);
+      case "Enter":
+      case " ":
+        return toggleOwn;
+      default:
+        return undefined;
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, row: Row<T>, index: number) => {
+    if (event.target !== event.currentTarget) return;
+    const action = keyAction(event.key, row, index);
+    if (!action) return;
     event.preventDefault();
-    move();
+    action();
   };
 
   const leadSpacer = (row: Row<T>) => {
     if (row.parentKey !== undefined) return <span className={s.childIndent} />;
     if (row.children.length === 0) return expandable && <span className={s.caretSpace} />;
+    // Mouse only: keyboard and screen reader users expand the focused row, as a treegrid does.
     return (
-      <button
-        type="button"
+      <span
         className={s.caret}
-        data-caret=""
-        tabIndex={-1}
-        aria-expanded={expanded.has(row.key)}
-        aria-label={expandLabel(row.item, row.children)}
+        aria-hidden="true"
+        title={expandLabel(row.item, row.children)}
         onClick={() => {
           setChosenKey(row.key);
           toggle(row);
         }}
       >
         {caretIcon}
-      </button>
+      </span>
     );
   };
 
   return (
     <div ref={frameRef} className={cx(s.frame, className)}>
-      <div ref={scrollerRef} className={cx(s.scroller, rows.length > stickyHeaderRows && s.tall)}>
-        <table className={cx(t.text, s.table)}>
+      <div ref={scrollerRef} className={cx(s.scroller, visibleRows > stickyHeaderRows && s.tall)}>
+        <table
+          className={cx(t.text, s.table)}
+          role={tree ? "treegrid" : undefined}
+          aria-describedby={tree ? hintId : undefined}
+        >
           {hasContent(caption) && <caption>{caption}</caption>}
           <thead>
             <tr>
@@ -249,7 +310,14 @@ export function Table<T>({
               <tr
                 key={row.key}
                 data-row-key={row.key}
-                tabIndex={row.key === activeKey ? 0 : -1}
+                tabIndex={hydrated ? (row.key === activeKey ? 0 : -1) : undefined}
+                aria-level={tree ? (row.parentKey === undefined ? 1 : 2) : undefined}
+                aria-setsize={tree ? row.setSize : undefined}
+                aria-posinset={tree ? row.positionInSet : undefined}
+                aria-expanded={tree && row.children.length > 0 ? expanded.has(row.key) : undefined}
+                aria-describedby={
+                  tree && row.children.length > 0 ? expandLabelId(row.positionInSet) : undefined
+                }
                 className={cx(
                   s.row,
                   row.children.length > 0 && s.parent,
@@ -273,7 +341,7 @@ export function Table<T>({
                         <div>{column.cell(row.item)}</div>
                       </div>
                     ) : (
-                      column.cell(row.item)
+                      <div>{column.cell(row.item)}</div>
                     )}
                   </td>
                 ))}
@@ -283,8 +351,24 @@ export function Table<T>({
         </table>
       </div>
       {expandable && (
-        <div className={s.announcer} role="status">
+        <div className={s.visuallyHidden} role="status">
           {announcement}
+        </div>
+      )}
+      {tree && (
+        <div hidden>
+          <span id={hintId}>
+            Up and down arrows move between rows. Right arrow expands a row, left arrow collapses
+            it.
+          </span>
+          {rows.map(
+            (row) =>
+              row.children.length > 0 && (
+                <span key={row.key} id={expandLabelId(row.positionInSet)}>
+                  {expandLabel(row.item, row.children)}
+                </span>
+              ),
+          )}
         </div>
       )}
     </div>

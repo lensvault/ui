@@ -1,4 +1,6 @@
 .notice {
+  --table-bg: var(--lv-raised);
+
   padding: var(--lv-gap-s) var(--lv-gap-m);
   border: 1px solid var(--lv-line);
   border-left: 3px solid var(--lv-muted);

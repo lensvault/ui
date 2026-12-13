@@ -1,6 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
+import { useEffect, useState } from "react";
 import { describe, expect, it } from "vitest";
 import { Table, type TableColumn } from "./Table.js";
 import s from "./Table.module.css";
@@ -43,7 +44,7 @@ describe("Table", () => {
     ]);
   });
 
-  it("names the caret by how many rows it shows when the site gives no label", () => {
+  it("describes an expandable row by how many rows it shows when the site gives no label", () => {
     render(
       <Table
         items={lenses}
@@ -52,7 +53,15 @@ describe("Table", () => {
         childItems={(lens) => (lens.id === "a" ? [{ ...lens, id: "a2" }] : [])}
       />,
     );
-    expect(screen.getByRole("button", { name: "Show 1 more row" })).toBeInTheDocument();
+    expect(screen.getAllByRole("row")[1]).toHaveAccessibleDescription("Show 1 more row");
+  });
+
+  it("stays a plain table without child rows", () => {
+    render(<Table items={lenses} rowKey={(lens) => lens.id} columns={columns} caption="Lenses" />);
+    expect(screen.queryByRole("treegrid")).not.toBeInTheDocument();
+    const row = screen.getAllByRole("row")[1];
+    expect(row).not.toHaveAttribute("aria-level");
+    expect(row).not.toHaveAttribute("aria-expanded");
   });
 
   it("shows just the headers when there are no items", () => {
@@ -64,6 +73,15 @@ describe("Table", () => {
     render(<Table items={lenses} rowKey={(lens) => lens.id} columns={columns} />);
     const cells = within(screen.getAllByRole("row")[1] ?? document.body).getAllByRole("cell");
     expect(cells[1]).toHaveAttribute("data-label", "Focal length");
+  });
+
+  it("lets left and right arrows scroll a table whose row can't act on them", () => {
+    render(<Table items={lenses} rowKey={(lens) => lens.id} columns={columns} />);
+    const row = screen.getAllByRole("row")[1] ?? document.body;
+    expect(fireEvent.keyDown(row, { key: "ArrowRight" })).toBe(true);
+    expect(fireEvent.keyDown(row, { key: "ArrowLeft" })).toBe(true);
+    expect(fireEvent.keyDown(row, { key: "ArrowUp" })).toBe(true);
+    expect(fireEvent.keyDown(row, { key: "ArrowDown" })).toBe(false);
   });
 
   it("keeps the header in view past 30 rows only", () => {
@@ -82,6 +100,28 @@ describe("Table", () => {
       <Table items={many(31)} rowKey={(lens) => lens.id} columns={columns} className="site" />,
     );
     expect(scroller()).toHaveClass(s.tall ?? "");
+  });
+
+  it("counts only the rows shown when deciding to keep the header in view", () => {
+    const parents = Array.from({ length: 20 }, (_, index) => ({
+      id: String(index),
+      name: `Lens ${String(index)}`,
+      focalLengthMm: index,
+    }));
+    const table = (
+      <Table
+        items={parents}
+        rowKey={(lens) => lens.id}
+        columns={columns}
+        className="site"
+        childItems={(lens) => [{ ...lens, id: `${lens.id}-kit` }]}
+      />
+    );
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(table);
+    expect(container.querySelector(".site > div")).not.toHaveClass(s.tall ?? "");
+    render(table);
+    expect(document.querySelector(".site > div")).not.toHaveClass(s.tall ?? "");
   });
 });
 
@@ -127,13 +167,13 @@ const rowStores = () => bodyRows().map((row) => within(row).getAllByRole("link")
 describe("Table with expandable rows", () => {
   it("starts collapsed and shows a parent's children under it when its caret is pressed", async () => {
     const user = userEvent.setup();
-    render(offerTable);
+    const { container } = render(offerTable);
     expect(rowStores()).toEqual(["Camera House", "JB"]);
-    const caret = screen.getByRole("button", { name: "Show 2 more offers from Camera House" });
-    expect(caret).toHaveAttribute("aria-expanded", "false");
+    const caret = container.querySelector(`.${s.caret ?? ""}`) ?? document.body;
+    expect(bodyRows()[0]).toHaveAttribute("aria-expanded", "false");
 
     await user.click(caret);
-    expect(caret).toHaveAttribute("aria-expanded", "true");
+    expect(bodyRows()[0]).toHaveAttribute("aria-expanded", "true");
     expect(rowStores()).toEqual(["Camera House", "Camera House kit", "Camera House used", "JB"]);
     expect(screen.getByRole("status")).toHaveTextContent("2 rows shown");
 
@@ -181,12 +221,104 @@ describe("Table with expandable rows", () => {
     expect(rowStores()).toHaveLength(4);
   });
 
-  it("shows every row expanded without JavaScript", () => {
+  it("is a treegrid whose focusable rows carry their level, place and expanded state", async () => {
+    const user = userEvent.setup();
+    render(offerTable);
+    const grid = screen.getByRole("treegrid", { name: "Offers" });
+    expect(grid).toHaveAccessibleDescription(/Right arrow expands a row/);
+    const [parent, single] = bodyRows();
+    expect(parent).toHaveAttribute("aria-level", "1");
+    expect(parent).toHaveAttribute("aria-posinset", "1");
+    expect(parent).toHaveAttribute("aria-setsize", "2");
+    expect(parent).toHaveAttribute("aria-expanded", "false");
+    expect(parent).toHaveAccessibleDescription("Show 2 more offers from Camera House");
+    expect(single).not.toHaveAttribute("aria-expanded");
+
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+    expect(parent).toHaveAttribute("aria-expanded", "true");
+    const child = bodyRows()[2];
+    expect(child).toHaveAttribute("aria-level", "2");
+    expect(child).toHaveAttribute("aria-posinset", "2");
+    expect(child).toHaveAttribute("aria-setsize", "2");
+  });
+
+  it("prevents the left and right arrows only when they act, so they can scroll otherwise", async () => {
+    const user = userEvent.setup();
+    render(offerTable);
+    const [parent, single] = bodyRows();
+    if (!parent || !single) throw new Error("rows missing");
+    expect(fireEvent.keyDown(single, { key: "ArrowRight" })).toBe(true);
+    expect(fireEvent.keyDown(single, { key: "ArrowLeft" })).toBe(true);
+    expect(fireEvent.keyDown(single, { key: " " })).toBe(true);
+    expect(fireEvent.keyDown(parent, { key: "ArrowLeft" })).toBe(true);
+    act(() => {
+      parent.focus();
+    });
+    expect(fireEvent.keyDown(parent, { key: "ArrowRight" })).toBe(false);
+    expect(fireEvent.keyDown(parent, { key: "ArrowRight" })).toBe(true);
+    const child = bodyRows()[1];
+    if (!child) throw new Error("child row missing");
+    expect(fireEvent.keyDown(child, { key: "ArrowLeft" })).toBe(false);
+    expect(parent).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(rowStores()).toEqual(["Camera House", "JB"]);
+  });
+
+  it("takes every kind of control in other rows out of the tab order, even ones added later", async () => {
+    function LateButton() {
+      const [shown, setShown] = useState(false);
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          setShown(true);
+        }, 0);
+        return () => {
+          clearTimeout(timer);
+        };
+      }, []);
+      return shown ? <button type="button">Late</button> : null;
+    }
+    const controlColumns: TableColumn<Offer>[] = [
+      { id: "store", header: "Store", cell: (offer) => offer.store },
+      {
+        id: "controls",
+        header: "Controls",
+        cell: (offer) => (
+          <>
+            <details>
+              <summary>More about {offer.store}</summary>
+            </details>
+            <span contentEditable suppressContentEditableWarning>
+              Note
+            </span>
+            <LateButton />
+          </>
+        ),
+      },
+    ];
+    render(<Table items={offers} rowKey={(offer) => offer.id} columns={controlColumns} />);
+    const otherRow = bodyRows()[1] ?? document.body;
+    await waitFor(() => {
+      expect(within(otherRow).getByRole("button", { name: "Late" })).toHaveAttribute(
+        "tabindex",
+        "-1",
+      );
+    });
+    expect(otherRow.querySelector("summary")).toHaveAttribute("tabindex", "-1");
+    expect(otherRow.querySelector("[contenteditable]")).toHaveAttribute("tabindex", "-1");
+    const activeRow = bodyRows()[0] ?? document.body;
+    expect(within(activeRow).getByRole("button", { name: "Late" })).not.toHaveAttribute("tabindex");
+    expect(activeRow.querySelector("summary")).not.toHaveAttribute("tabindex");
+  });
+
+  it("shows every row expanded without JavaScript, as a plain table", () => {
     const container = document.createElement("div");
     container.innerHTML = renderToString(offerTable);
     const stores = [...container.querySelectorAll("tbody tr")].map(
       (row) => row.querySelector("a")?.textContent,
     );
     expect(stores).toEqual(["Camera House", "Camera House kit", "Camera House used", "JB"]);
+    expect(container.querySelector("table[role], tr[aria-level]")).toBeNull();
+    expect(container.querySelector("tr[tabindex]")).toBeNull();
   });
 });

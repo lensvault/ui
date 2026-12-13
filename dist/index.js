@@ -1078,17 +1078,30 @@ var Table_module_default = {
 	caret: "lv-Table-caret",
 	caretSpace: "lv-Table-caretSpace",
 	childIndent: "lv-Table-childIndent",
-	row: "lv-Table-row",
-	announcer: "lv-Table-announcer",
-	hiddenUntilExpanded: "lv-Table-hiddenUntilExpanded",
 	open: "lv-Table-open",
+	row: "lv-Table-row",
+	visuallyHidden: "lv-Table-visuallyHidden",
+	hiddenUntilExpanded: "lv-Table-hiddenUntilExpanded",
 	parent: "lv-Table-parent",
 	child: "lv-Table-child",
 	lastInGroup: "lv-Table-lastInGroup"
 };
 // src/components/Table.tsx
 var stickyHeaderRows = 30;
-var tabbable = "a[href], button, input, select, textarea, [tabindex]";
+var tabbable = [
+	"a[href]",
+	"area[href]",
+	"button",
+	"input:not([type=\"hidden\"])",
+	"select",
+	"textarea",
+	"iframe",
+	"summary",
+	"audio[controls]",
+	"video[controls]",
+	"[contenteditable]:not([contenteditable=\"false\"])",
+	"[tabindex]"
+].join(", ");
 var originalTabIndex = "data-table-tabindex";
 var noSubscription = () => () => void 0;
 var useHydrated = () => useSyncExternalStore(noSubscription, () => true, () => false);
@@ -1105,23 +1118,29 @@ var caretIcon = /* @__PURE__ */ jsx("svg", {
 		strokeWidth: "1.8"
 	})
 });
-function useCutEdges() {
+var px = (size) => `${String(size)}px`;
+function useScroller() {
 	const frameRef = useRef(null);
 	const scrollerRef = useRef(null);
 	useEffect(() => {
 		const frame = frameRef.current;
 		const scroller = scrollerRef.current;
 		if (!frame || !scroller) return;
+		const head = scroller.querySelector("thead");
 		const update = () => {
-			const { scrollLeft, clientWidth, scrollWidth } = scroller;
+			const { scrollLeft, clientWidth, scrollWidth, clientHeight, offsetWidth, offsetHeight } = scroller;
 			frame.toggleAttribute("data-cut-start", scrollLeft > 0);
 			frame.toggleAttribute("data-cut-end", scrollLeft + clientWidth < scrollWidth - 1);
+			frame.style.setProperty("--table-scrollbar-width", px(offsetWidth - clientWidth));
+			frame.style.setProperty("--table-scrollbar-height", px(offsetHeight - clientHeight));
+			frame.style.setProperty("--table-head-height", px(head?.offsetHeight ?? 0));
 		};
 		update();
 		scroller.addEventListener("scroll", update, { passive: true });
 		const observer = new ResizeObserver(update);
 		observer.observe(scroller);
 		if (scroller.firstElementChild) observer.observe(scroller.firstElementChild);
+		if (head) observer.observe(head);
 		return () => {
 			scroller.removeEventListener("scroll", update);
 			observer.disconnect();
@@ -1136,7 +1155,6 @@ function keepOneTabStop(body, activeKey) {
 	for (const row of body.rows) {
 		const active = row.dataset.rowKey === activeKey;
 		for (const control of row.querySelectorAll(tabbable)) {
-			if (control.dataset.caret !== void 0) continue;
 			const saved = control.getAttribute(originalTabIndex);
 			if (active && saved !== null) {
 				if (saved === "") control.removeAttribute("tabindex");
@@ -1155,35 +1173,63 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 	const [chosenKey, setChosenKey] = useState();
 	const [announcement, setAnnouncement] = useState("");
 	const bodyRef = useRef(null);
-	const { frameRef, scrollerRef } = useCutEdges();
+	const { frameRef, scrollerRef } = useScroller();
+	const id = useId();
+	const hintId = `${id}-hint`;
+	const expandLabelId = (positionInSet) => `${id}-expand-${String(positionInSet)}`;
 	const rows = [];
-	for (const item of items) {
+	items.forEach((item, itemIndex) => {
 		const key = rowKey(item);
 		const children = childItems?.(item) ?? [];
 		rows.push({
 			item,
 			key,
+			positionInSet: itemIndex + 1,
+			setSize: items.length,
 			children,
 			lastInGroup: false,
 			hiddenUntilExpanded: false
 		});
 		const open = expanded.has(key);
-		if (hydrated && !open) continue;
+		if (hydrated && !open) return;
 		children.forEach((child, index) => {
 			rows.push({
 				item: child,
 				key: rowKey(child),
 				parentKey: key,
+				positionInSet: index + 1,
+				setSize: children.length,
 				children: [],
 				lastInGroup: index === children.length - 1,
 				hiddenUntilExpanded: !open
 			});
 		});
-	}
+	});
 	const expandable = rows.some((row) => row.children.length > 0);
+	const tree = expandable && hydrated;
+	const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
 	const activeKey = rows.some((row) => row.key === chosenKey) ? chosenKey : rows[0]?.key;
 	useEffect(() => {
-		if (bodyRef.current) keepOneTabStop(bodyRef.current, activeKey);
+		const body = bodyRef.current;
+		if (!body || !hydrated) return;
+		const apply = () => {
+			keepOneTabStop(body, activeKey);
+		};
+		apply();
+		const observer = new MutationObserver(apply);
+		observer.observe(body, {
+			childList: true,
+			subtree: true,
+			attributeFilter: [
+				"href",
+				"contenteditable",
+				"controls",
+				"type"
+			]
+		});
+		return () => {
+			observer.disconnect();
+		};
 	});
 	const toggle = (row) => {
 		const open = !expanded.has(row.key);
@@ -1199,52 +1245,41 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 		setChosenKey(target.key);
 		bodyRef.current?.rows[index]?.focus();
 	};
-	const onKeyDown = (event, row, index) => {
-		const onCaret = event.target instanceof HTMLElement && event.target.dataset.caret !== void 0;
-		if (event.target !== event.currentTarget && !onCaret) return;
-		if (onCaret && (event.key === "Enter" || event.key === " ")) return;
+	const keyAction = (key, row, index) => {
 		const open = expanded.has(row.key);
 		const parentIndex = rows.findIndex((each) => each.key === row.parentKey);
-		const toggleOwn = () => {
-			if (row.children.length > 0) toggle(row);
-		};
-		const move = {
-			ArrowDown: () => {
-				focusRow(index + 1);
-			},
-			ArrowUp: () => {
-				focusRow(index - 1);
-			},
-			Home: () => {
-				focusRow(0);
-			},
-			End: () => {
-				focusRow(rows.length - 1);
-			},
-			ArrowRight: () => {
-				if (row.children.length > 0 && !open) toggle(row);
-			},
-			ArrowLeft: () => {
-				if (open) toggle(row);
-				else focusRow(parentIndex);
-			},
-			Enter: toggleOwn,
-			" ": toggleOwn
-		}[event.key];
-		if (!move) return;
+		const moveTo = (target) => target >= 0 && target < rows.length && target !== index ? () => {
+			focusRow(target);
+		} : void 0;
+		const toggleOwn = row.children.length > 0 ? () => {
+			toggle(row);
+		} : void 0;
+		switch (key) {
+			case "ArrowDown": return moveTo(index + 1);
+			case "ArrowUp": return moveTo(index - 1);
+			case "Home": return moveTo(0);
+			case "End": return moveTo(rows.length - 1);
+			case "ArrowRight": return open ? void 0 : toggleOwn;
+			case "ArrowLeft": return open ? toggleOwn : moveTo(parentIndex);
+			case "Enter":
+			case " ": return toggleOwn;
+			default: return;
+		}
+	};
+	const onKeyDown = (event, row, index) => {
+		if (event.target !== event.currentTarget) return;
+		const action = keyAction(event.key, row, index);
+		if (!action) return;
 		event.preventDefault();
-		move();
+		action();
 	};
 	const leadSpacer = (row) => {
 		if (row.parentKey !== void 0) return /* @__PURE__ */ jsx("span", { className: Table_module_default.childIndent });
 		if (row.children.length === 0) return expandable && /* @__PURE__ */ jsx("span", { className: Table_module_default.caretSpace });
-		return /* @__PURE__ */ jsx("button", {
-			type: "button",
+		return /* @__PURE__ */ jsx("span", {
 			className: Table_module_default.caret,
-			"data-caret": "",
-			tabIndex: -1,
-			"aria-expanded": expanded.has(row.key),
-			"aria-label": expandLabel(row.item, row.children),
+			"aria-hidden": "true",
+			title: expandLabel(row.item, row.children),
 			onClick: () => {
 				setChosenKey(row.key);
 				toggle(row);
@@ -1255,48 +1290,68 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 	return /* @__PURE__ */ jsxs("div", {
 		ref: frameRef,
 		className: cx(Table_module_default.frame, className),
-		children: [/* @__PURE__ */ jsx("div", {
-			ref: scrollerRef,
-			className: cx(Table_module_default.scroller, rows.length > stickyHeaderRows && Table_module_default.tall),
-			children: /* @__PURE__ */ jsxs("table", {
-				className: cx(text_module_default.text, Table_module_default.table),
-				children: [
-					hasContent(caption) && /* @__PURE__ */ jsx("caption", { children: caption }),
-					/* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsx("tr", { children: columns.map((column, columnIndex) => /* @__PURE__ */ jsx("th", {
-						scope: "col",
-						children: columnIndex === 0 ? /* @__PURE__ */ jsxs("div", {
-							className: Table_module_default.lead,
-							children: [expandable && /* @__PURE__ */ jsx("span", { className: Table_module_default.caretSpace }), /* @__PURE__ */ jsx("div", { children: column.header })]
-						}) : column.header
-					}, column.id)) }) }),
-					/* @__PURE__ */ jsx("tbody", {
-						ref: bodyRef,
-						children: rows.map((row, index) => /* @__PURE__ */ jsx("tr", {
-							"data-row-key": row.key,
-							tabIndex: row.key === activeKey ? 0 : -1,
-							className: cx(Table_module_default.row, row.children.length > 0 && Table_module_default.parent, row.parentKey !== void 0 && Table_module_default.child, row.lastInGroup && Table_module_default.lastInGroup, expanded.has(row.key) && Table_module_default.open, row.hiddenUntilExpanded && Table_module_default.hiddenUntilExpanded),
-							onFocus: () => {
-								setChosenKey(row.key);
-							},
-							onKeyDown: (event) => {
-								onKeyDown(event, row, index);
-							},
-							children: columns.map((column, columnIndex) => /* @__PURE__ */ jsx("td", {
-								"data-label": cardLabel(column),
-								children: columnIndex === 0 ? /* @__PURE__ */ jsxs("div", {
-									className: Table_module_default.lead,
-									children: [leadSpacer(row), /* @__PURE__ */ jsx("div", { children: column.cell(row.item) })]
-								}) : column.cell(row.item)
-							}, column.id))
-						}, row.key))
-					})
-				]
+		children: [
+			/* @__PURE__ */ jsx("div", {
+				ref: scrollerRef,
+				className: cx(Table_module_default.scroller, visibleRows > stickyHeaderRows && Table_module_default.tall),
+				children: /* @__PURE__ */ jsxs("table", {
+					className: cx(text_module_default.text, Table_module_default.table),
+					role: tree ? "treegrid" : void 0,
+					"aria-describedby": tree ? hintId : void 0,
+					children: [
+						hasContent(caption) && /* @__PURE__ */ jsx("caption", { children: caption }),
+						/* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsx("tr", { children: columns.map((column, columnIndex) => /* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: columnIndex === 0 ? /* @__PURE__ */ jsxs("div", {
+								className: Table_module_default.lead,
+								children: [expandable && /* @__PURE__ */ jsx("span", { className: Table_module_default.caretSpace }), /* @__PURE__ */ jsx("div", { children: column.header })]
+							}) : column.header
+						}, column.id)) }) }),
+						/* @__PURE__ */ jsx("tbody", {
+							ref: bodyRef,
+							children: rows.map((row, index) => /* @__PURE__ */ jsx("tr", {
+								"data-row-key": row.key,
+								tabIndex: hydrated ? row.key === activeKey ? 0 : -1 : void 0,
+								"aria-level": tree ? row.parentKey === void 0 ? 1 : 2 : void 0,
+								"aria-setsize": tree ? row.setSize : void 0,
+								"aria-posinset": tree ? row.positionInSet : void 0,
+								"aria-expanded": tree && row.children.length > 0 ? expanded.has(row.key) : void 0,
+								"aria-describedby": tree && row.children.length > 0 ? expandLabelId(row.positionInSet) : void 0,
+								className: cx(Table_module_default.row, row.children.length > 0 && Table_module_default.parent, row.parentKey !== void 0 && Table_module_default.child, row.lastInGroup && Table_module_default.lastInGroup, expanded.has(row.key) && Table_module_default.open, row.hiddenUntilExpanded && Table_module_default.hiddenUntilExpanded),
+								onFocus: () => {
+									setChosenKey(row.key);
+								},
+								onKeyDown: (event) => {
+									onKeyDown(event, row, index);
+								},
+								children: columns.map((column, columnIndex) => /* @__PURE__ */ jsx("td", {
+									"data-label": cardLabel(column),
+									children: columnIndex === 0 ? /* @__PURE__ */ jsxs("div", {
+										className: Table_module_default.lead,
+										children: [leadSpacer(row), /* @__PURE__ */ jsx("div", { children: column.cell(row.item) })]
+									}) : /* @__PURE__ */ jsx("div", { children: column.cell(row.item) })
+								}, column.id))
+							}, row.key))
+						})
+					]
+				})
+			}),
+			expandable && /* @__PURE__ */ jsx("div", {
+				className: Table_module_default.visuallyHidden,
+				role: "status",
+				children: announcement
+			}),
+			tree && /* @__PURE__ */ jsxs("div", {
+				hidden: true,
+				children: [/* @__PURE__ */ jsx("span", {
+					id: hintId,
+					children: "Up and down arrows move between rows. Right arrow expands a row, left arrow collapses it."
+				}), rows.map((row) => row.children.length > 0 && /* @__PURE__ */ jsx("span", {
+					id: expandLabelId(row.positionInSet),
+					children: expandLabel(row.item, row.children)
+				}, row.key))]
 			})
-		}), expandable && /* @__PURE__ */ jsx("div", {
-			className: Table_module_default.announcer,
-			role: "status",
-			children: announcement
-		})]
+		]
 	});
 }
 // src/components/TextArea.tsx
