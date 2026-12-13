@@ -1,22 +1,19 @@
 .button {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--lv-gap-xs);
   min-height: var(--lv-control-height);
   padding: 0 14px;
-  border: 1px solid var(--lv-line);
+  border: 1px solid var(--lv-muted);
   border-radius: var(--lv-radius-small);
-  background: var(--lv-raised);
+  background: none;
   color: var(--lv-ink);
   font: inherit;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-}
-
-.button:hover {
-  border-color: var(--lv-muted);
 }
 
 .button:disabled,
@@ -30,34 +27,72 @@
   outline-offset: 2px;
 }
 
+.normal:hover:not([aria-disabled="true"], :disabled) {
+  border-color: var(--lv-ink);
+}
+
 .primary {
   border-color: var(--lv-accent);
   background: var(--lv-accent);
   color: var(--lv-accent-ink);
 }
 
+.primary:hover:not([aria-disabled="true"], :disabled) {
+  border-color: color-mix(in srgb, var(--lv-accent) 80%, var(--lv-ink));
+  background: color-mix(in srgb, var(--lv-accent) 80%, var(--lv-ink));
+}
+
+.link {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  line-height: inherit;
+}
+
+.link::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 24px);
+  height: max(100%, 24px);
+  translate: -50% -50%;
+}
+
+.link:hover:not([aria-disabled="true"], :disabled) {
+  text-decoration: underline;
+}
+
 .icon {
   min-width: var(--lv-control-height);
   padding: 0;
-}
-
-.small {
-  box-sizing: border-box;
-  min-height: 24px;
-  padding: 1px 8px;
-  border-color: var(--lv-muted);
-  background: none;
-  font-size: 0.875em;
-}
-
-.small:hover,
-.small:focus-visible {
-  border-color: var(--lv-ink);
-}
-
-.inline {
-  min-height: 0;
-  padding: 2px 4px;
   border-color: transparent;
-  background: none;
+}
+
+.icon:hover:not([aria-disabled="true"], :disabled) {
+  background: var(--lv-raised);
+}
+
+.reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (scripting: none) {
+  .reason {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-left: var(--lv-gap-s);
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    color: var(--lv-ink);
+    font-size: 13px;
+  }
 }

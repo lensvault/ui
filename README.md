@@ -9,10 +9,10 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 1. Install it at a tag:
 
    ```sh
-   pnpm add github:lensvault/ui#v0.4.0
+   pnpm add github:lensvault/ui#v0.4.1
    ```
 
-   (`npm install github:lensvault/ui#v0.4.0` works the same way.)
+   (`npm install github:lensvault/ui#v0.4.1` works the same way.)
 
 2. Define the site's theme. A missing token is a type error:
 
@@ -58,16 +58,66 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 
 Links inside a site go through its router. `Link` is a plain `<a>`; wrap the router's own link with `className={linkClassName}` to get the same look.
 
-Links have two looks:
+Links have two looks, and both are always underlined:
 
-| Where                             | Look                                                                     | `Link`            | Router link                      |
-| --------------------------------- | ------------------------------------------------------------------------ | ----------------- | -------------------------------- |
-| In a sentence                     | Underlined in the accent colour, so it shows without relying on colour   | (default)         | `className={linkClassName}`      |
-| Lists, tables, breadcrumbs, menus | Ink text, underlined on hover and on keyboard focus, with the focus ring | `variant="quiet"` | `className={quietLinkClassName}` |
+| Where                             | Look                                                                                      | `Link`            | Router link                      |
+| --------------------------------- | ----------------------------------------------------------------------------------------- | ----------------- | -------------------------------- |
+| In a sentence                     | Bold, underlined in the accent colour                                                     | (default)         | `className={linkClassName}`      |
+| Lists, tables, breadcrumbs, menus | Ink text with a thin `muted` underline that turns ink on hover and focus, with focus ring | `variant="quiet"` | `className={quietLinkClassName}` |
 
-A quiet link has no colour or underline at rest, so its position has to mark it as a link (WCAG 1.4.1): make it the only text in its table cell, list item or menu item. A link among other words in a sentence keeps the default look.
+The underline is what marks a link, so it never relies on colour alone (WCAG 1.4.1). A theme's `muted` must reach 3:1 contrast against `bg`, `surface` and `raised` (WCAG 1.4.11), because it draws the quiet underline and the Normal button's border.
 
-Links navigate and buttons act. An action inside a table or a row (View raw, Accept, Hold) is `<Button variant="small">`: a small button with a `muted` border and no fill, so it doesn't look like a link. It is at least 24px tall, the smallest target WCAG 2.5.8 allows. Its border is the only thing that shows it's a control, so a theme's `muted` must reach 3:1 contrast against `bg`, `surface` and `raised` (WCAG 1.4.11).
+Links navigate and buttons act. `Button` comes in four kinds, and none of them is a danger colour; removing things takes friction (a confirm, or typing to confirm) instead:
+
+| `variant`          | Looks like                                       | Use for                                                                     |
+| ------------------ | ------------------------------------------------ | --------------------------------------------------------------------------- |
+| `primary`          | Filled in the accent colour                      | The one main action on a page (at most one), and a modal's confirm          |
+| `normal` (default) | Outlined in `muted`, no fill                     | Every other action                                                          |
+| `link`             | Bold text, no box, underlined on hover           | Minor actions and actions in table rows; it adds no height to the row       |
+| `icon`             | The icon only; `label` names it and is a tooltip | Common, obvious actions only: close, previous and next, the watch eye, copy |
+
+```tsx
+<Button variant="icon" label="Copy short link" onClick={copy}>
+  <CopyIcon aria-hidden="true" />
+</Button>
+<Button disabled disabledReason="Nothing to save yet">Save</Button>
+```
+
+Labels are one or two words, verb first, with no articles or end punctuation ("Save", "Run once", "Add store"). A `link` button is never underlined at rest, which tells it apart from a link.
+
+A disabled button says why, and the types enforce it: `disabled` needs `disabledReason`, so `<Button disabled>` alone doesn't compile, and an empty reason throws outside production and is left out in it, so the button is plainly disabled. Once the page has hydrated it stays focusable (`aria-disabled` rather than `disabled`), ignores clicks and form submits, and shows the reason as a tooltip on mouse hover, keyboard focus, and a touch or pen tap (an outside tap, blur or Escape hides it). Until then it is natively disabled, so a form can't submit early. The reason is also in the server-rendered HTML as visually hidden text that is the button's description for screen readers, and with scripting off (`@media (scripting: none)`) it shows beside the button, where no tooltip can. An icon button's `label` is its `aria-label`. Tooltips show in the top layer, so a `Card` doesn't clip them, and stay inside the window. Escape hides a visible tooltip until the pointer or focus leaves, and still reaches the page, so a dialog around the button closes too.
+
+Every button is wrapped in the same `<span>`, styled `display: contents` so it adds no box: the button keeps its node and focus when it becomes disabled, with or without a reason, and a `link` button flows inside a paragraph. `className` always goes on the button or link itself.
+
+`SegmentedControl` picks one of a few options, such as a filter. It is a group of radio buttons, so arrow keys move the choice and it works in a plain form without JavaScript:
+
+```tsx
+<SegmentedControl
+  label="Mount"
+  name="mount"
+  options={[
+    { value: "all", label: "All" },
+    { value: "rf", label: "Canon RF" },
+  ]}
+  value={mount}
+  onChange={setMount}
+/>
+```
+
+Use a `Select` instead when there are too many options to fit on one line on a phone.
+
+A card grid is `Columns` holding `Card`s: things browsed or acted on one at a time. Cards in a row share its height.
+
+`Facts` shows name and value pairs, as a `<dl>` laid out in columns, each name above its value:
+
+```tsx
+<Facts
+  facts={[
+    { name: "Mount", value: "Canon RF" },
+    { name: "Released", value: "2021" },
+  ]}
+/>
+```
 
 `Table` is for anything with rows of the same shape, or that grows:
 
@@ -148,7 +198,7 @@ import { Gallery } from "@lensvault/ui";
 
 - `aspectRatio` is the frame's shape (default `4 / 3`); each picture fits inside it. Captions are any React node, and the caption area keeps room for the longest, so the gallery never changes height. Give each picture a different `src`: it is the picture's key, so a new list keeps showing the same picture while it's still there, and the first otherwise.
 - The first picture is in the server's HTML and loads straight away, so it can be the page's largest paint. Nothing touches a browser API until someone uses the gallery.
-- Clicking the picture opens it enlarged in a `<dialog>`, using its `srcSet` with `sizes="100vw"` (loaded only when opened). ← and → step, and Escape, × or a click outside closes it. A picture bigger than the window can be shown at 100%: a mouse looks round it by position, a finger drags it.
+- Clicking the picture opens it enlarged in a `<dialog>`, using its `srcSet` with `sizes="100vw"` (loaded only when opened). In a wide window the picture sits between ‹ and ›; in one no wider than 3:2, such as a phone's, it takes the window's full width and ‹ › sit over its edges, so it is never smaller than in the frame. ← and → step, and Escape, × or a click outside closes it. A picture bigger than the window can be shown at 100%: a mouse looks round it by position, a finger drags it.
 - Opening and closing animate with the Web Animations API, except for visitors who ask for reduced motion. A browser that can't animate still opens and closes the view.
 
 ## How it ships

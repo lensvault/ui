@@ -1,5 +1,5 @@
-import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { flushSync } from "react-dom";
 // src/theme/theme.ts
 var tokenNames = [
@@ -70,10 +70,11 @@ var varNames = mapTokens(cssVariableName);
 var vars = mapTokens((token) => `var(${cssVariableName(token)})`);
 var Button_module_default = {
 	button: "lv-Button-button",
+	normal: "lv-Button-normal",
 	primary: "lv-Button-primary",
+	link: "lv-Button-link",
 	icon: "lv-Button-icon",
-	small: "lv-Button-small",
-	inline: "lv-Button-inline"
+	reason: "lv-Button-reason"
 };
 // src/components/cx.ts
 function cx(...names) {
@@ -84,44 +85,228 @@ var webUrl = /^(?:https?:)?\/\//i;
 function isExternalHref(href) {
 	return webUrl.test(href);
 }
+var Tooltip_module_default = {
+	wrap: "lv-Tooltip-wrap",
+	tip: "lv-Tooltip-tip",
+	label: "lv-Tooltip-label",
+	shown: "lv-Tooltip-shown"
+};
+// src/components/Tooltip.tsx
+var windowMarginPx$1 = 16;
+var gapPx = 6;
+function placeTip(anchor, tip, view) {
+	const centredLeftPx = anchor.left + anchor.width / 2 - tip.widthPx / 2;
+	const leftPx = Math.max(windowMarginPx$1, Math.min(centredLeftPx, view.widthPx - windowMarginPx$1 - tip.widthPx));
+	const belowPx = anchor.bottom + gapPx;
+	const fitsBelow = belowPx + tip.heightPx <= view.heightPx - windowMarginPx$1;
+	const abovePx = Math.max(windowMarginPx$1, anchor.top - gapPx - tip.heightPx);
+	return {
+		topPx: fitsBelow ? belowPx : abovePx,
+		leftPx
+	};
+}
+var subscribeToNothing = () => () => void 0;
+function useHydrated$2() {
+	return useSyncExternalStore(subscribeToNothing, () => true, () => false);
+}
+var useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+var canUsePopover = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
+var isFocusVisible = (element) => !CSS.supports("selector(:focus-visible)") || element.matches(":focus-visible");
+function Tooltip({ label, reason, children }) {
+	const [hovered, setHovered] = useState(false);
+	const [focused, setFocused] = useState(false);
+	const [tapped, setTapped] = useState(false);
+	const [dismissed, setDismissed] = useState(false);
+	const hydrated = useHydrated$2();
+	const wrapRef = useRef(null);
+	const tipRef = useRef(null);
+	const hasTip = label !== void 0 || reason !== void 0;
+	const shown = hasTip && (hovered || focused || tapped && reason !== void 0) && !dismissed;
+	useEffect(() => {
+		if (!shown) return;
+		const dismissOnEscape = (event) => {
+			if (event.key === "Escape") setDismissed(true);
+		};
+		document.addEventListener("keydown", dismissOnEscape, true);
+		return () => {
+			document.removeEventListener("keydown", dismissOnEscape, true);
+		};
+	}, [shown]);
+	useEffect(() => {
+		if (!tapped) return;
+		const dismissOnOutsideTap = (event) => {
+			if (event.target instanceof Node && wrapRef.current?.contains(event.target)) return;
+			setTapped(false);
+		};
+		document.addEventListener("pointerdown", dismissOnOutsideTap, true);
+		return () => {
+			document.removeEventListener("pointerdown", dismissOnOutsideTap, true);
+		};
+	}, [tapped]);
+	useClientLayoutEffect(() => {
+		const control = wrapRef.current?.firstElementChild;
+		const tip = tipRef.current;
+		if (!shown || !control || !tip) return;
+		const inTopLayer = canUsePopover();
+		if (inTopLayer) tip.showPopover();
+		const place = () => {
+			const { topPx, leftPx } = placeTip(control.getBoundingClientRect(), {
+				widthPx: tip.offsetWidth,
+				heightPx: tip.offsetHeight
+			}, {
+				widthPx: document.documentElement.clientWidth,
+				heightPx: window.innerHeight
+			});
+			tip.style.top = `${String(topPx)}px`;
+			tip.style.left = `${String(leftPx)}px`;
+		};
+		place();
+		window.addEventListener("resize", place);
+		window.addEventListener("scroll", place, true);
+		return () => {
+			window.removeEventListener("resize", place);
+			window.removeEventListener("scroll", place, true);
+			if (inTopLayer && tip.matches(":popover-open")) tip.hidePopover();
+		};
+	}, [
+		shown,
+		label,
+		reason
+	]);
+	return /* @__PURE__ */ jsxs("span", {
+		ref: wrapRef,
+		className: Tooltip_module_default.wrap,
+		onPointerEnter: (event) => {
+			if (event.pointerType === "mouse") setHovered(true);
+		},
+		onPointerDown: (event) => {
+			if (reason !== void 0 && event.pointerType !== "mouse") {
+				setTapped(true);
+				setDismissed(false);
+			}
+		},
+		onPointerLeave: () => {
+			setHovered(false);
+			setDismissed(false);
+		},
+		onFocus: (event) => {
+			setFocused(isFocusVisible(event.target));
+		},
+		onBlur: () => {
+			setFocused(false);
+			setTapped(false);
+			setDismissed(false);
+		},
+		children: [children, hasTip && /* @__PURE__ */ jsxs("span", {
+			ref: tipRef,
+			popover: hydrated ? "manual" : void 0,
+			className: cx(Tooltip_module_default.tip, shown && Tooltip_module_default.shown),
+			children: [label !== void 0 && /* @__PURE__ */ jsx("span", {
+				"aria-hidden": "true",
+				className: Tooltip_module_default.label,
+				children: label
+			}), reason !== void 0 && /* @__PURE__ */ jsx("span", {
+				"aria-hidden": "true",
+				children: reason
+			})]
+		})]
+	});
+}
 // src/components/Button.tsx
 var variantClass$1 = {
-	normal: void 0,
 	primary: Button_module_default.primary,
-	icon: Button_module_default.icon,
-	small: Button_module_default.small,
-	inline: Button_module_default.inline
+	normal: Button_module_default.normal,
+	link: Button_module_default.link,
+	icon: Button_module_default.icon
 };
+function lookOf({ variant, label, reason, className, ariaLabel, describedBy }, reasonId) {
+	return {
+		className: cx(Button_module_default.button, variantClass$1[variant], className),
+		"aria-label": label ?? ariaLabel,
+		"aria-describedby": cx(describedBy, reason !== void 0 && reasonId) || void 0
+	};
+}
+function checkReason(disabledReason) {
+	if (disabledReason === "" && process.env.NODE_ENV !== "production") throw new Error("Button: disabledReason is an empty string. Say why the button is disabled, or leave disabledReason out.");
+}
+function wrapped(control, { label, reason, reasonId }) {
+	return /* @__PURE__ */ jsxs(Tooltip, {
+		label,
+		reason,
+		children: [control, reason !== void 0 && /* @__PURE__ */ jsx("span", {
+			id: reasonId,
+			className: Button_module_default.reason,
+			children: reason
+		})]
+	});
+}
 function Button(props) {
+	const reasonId = useId();
+	const hydrated = useHydrated$2();
+	checkReason(props.disabledReason);
 	if (props.href !== void 0) {
-		const { variant = "normal", href, disabled = false, className, children, ...rest } = props;
-		const classes = cx(Button_module_default.button, variantClass$1[variant], className);
-		if (disabled) return /* @__PURE__ */ jsx("span", {
-			role: "link",
-			"aria-disabled": "true",
-			className: classes,
-			"aria-label": rest["aria-label"],
-			title: rest.title,
-			id: rest.id,
+		const { variant = "normal", label, disabled = false, disabledReason, href, children, className, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
+		const reason = disabled && disabledReason ? disabledReason : void 0;
+		const look = lookOf({
+			variant,
+			label,
+			reason,
+			className,
+			ariaLabel,
+			describedBy
+		}, reasonId);
+		return wrapped(/* @__PURE__ */ jsx("a", {
+			...disabled ? {
+				role: "link",
+				"aria-disabled": true,
+				tabIndex: reason === void 0 ? void 0 : 0,
+				id: rest.id,
+				title: rest.title
+			} : {
+				href,
+				...isExternalHref(href) ? {
+					target: "_blank",
+					rel: "noreferrer"
+				} : {},
+				...rest
+			},
+			...look,
 			children
-		});
-		return /* @__PURE__ */ jsx("a", {
-			href,
-			className: classes,
-			...isExternalHref(href) ? {
-				target: "_blank",
-				rel: "noreferrer"
-			} : {},
-			...rest,
-			children
+		}), {
+			label,
+			reason,
+			reasonId
 		});
 	}
-	const { variant = "normal", className, children, ...rest } = props;
-	return /* @__PURE__ */ jsx("button", {
+	const { variant = "normal", label, disabled = false, disabledReason, children, className, onClick, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
+	const reason = disabled && disabledReason ? disabledReason : void 0;
+	const focusable = reason !== void 0 && hydrated;
+	const look = lookOf({
+		variant,
+		label,
+		reason,
+		className,
+		ariaLabel,
+		describedBy
+	}, reasonId);
+	return wrapped(/* @__PURE__ */ jsx("button", {
 		type: "button",
-		className: cx(Button_module_default.button, variantClass$1[variant], className),
 		...rest,
+		...look,
+		disabled: disabled && !focusable,
+		"aria-disabled": focusable ? true : void 0,
+		onClick: (event) => {
+			if (disabled) {
+				event.preventDefault();
+				return;
+			}
+			onClick?.(event);
+		},
 		children
+	}), {
+		label,
+		reason,
+		reasonId
 	});
 }
 var Card_module_default = {
@@ -236,6 +421,24 @@ function Details({ summary, children }) {
 			className: cx(linkClassName, Details_module_default.summary),
 			children: summary
 		}), children]
+	});
+}
+var Facts_module_default = {
+	facts: "lv-Facts-facts",
+	name: "lv-Facts-name",
+	value: "lv-Facts-value"
+};
+// src/components/Facts.tsx
+function Facts({ facts, className }) {
+	return /* @__PURE__ */ jsx("dl", {
+		className: cx(text_module_default.text, Facts_module_default.facts, className),
+		children: facts.map((fact, index) => /* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("dt", {
+			className: Facts_module_default.name,
+			children: fact.name
+		}), /* @__PURE__ */ jsx("dd", {
+			className: Facts_module_default.value,
+			children: fact.value
+		})] }, index))
 	});
 }
 // src/components/field-control.ts
@@ -409,8 +612,8 @@ function FilePicker({ file, onChange, accept, buttonText = "Choose a file", hint
 						children: formatFileSize(file.size)
 					})
 				] }), /* @__PURE__ */ jsx(Button, {
-					variant: "inline",
-					"aria-label": `Remove ${file.name}`,
+					variant: "icon",
+					label: `Remove ${file.name}`,
 					onClick: () => {
 						choose(void 0);
 					},
@@ -1058,6 +1261,31 @@ function Progress({ value, label }) {
 		})]
 	});
 }
+var SegmentedControl_module_default = {
+	group: "lv-SegmentedControl-group",
+	option: "lv-SegmentedControl-option"
+};
+// src/components/SegmentedControl.tsx
+function SegmentedControl({ label, options, value, onChange, name, className }) {
+	const groupId = useId();
+	return /* @__PURE__ */ jsx("div", {
+		role: "radiogroup",
+		"aria-label": label,
+		className: cx(text_module_default.text, SegmentedControl_module_default.group, className),
+		children: options.map((option) => /* @__PURE__ */ jsxs("label", {
+			className: SegmentedControl_module_default.option,
+			children: [/* @__PURE__ */ jsx("input", {
+				type: "radio",
+				name: name ?? groupId,
+				value: option.value,
+				checked: option.value === value,
+				onChange: () => {
+					onChange(option.value);
+				}
+			}), /* @__PURE__ */ jsx("span", { children: option.label })]
+		}, option.value))
+	});
+}
 var input_module_default = {
 	input: "lv-input-input",
 	multiline: "lv-input-multiline"
@@ -1460,4 +1688,4 @@ function Toggle({ checked, onChange, disabled = false, children, ...rest }) {
 		}), /* @__PURE__ */ jsx("span", { children })]
 	});
 }
-export { Button, Card, Code, Columns, Details, Field, FilePicker, Gallery, KeyLabel, Link, Notice, Pagination, Popover, Progress, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, quietLinkClassName, themeCss, tokenNames, varNames, vars };
+export { Button, Card, Code, Columns, Details, Facts, Field, FilePicker, Gallery, KeyLabel, Link, Notice, Pagination, Popover, Progress, SegmentedControl, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, quietLinkClassName, themeCss, tokenNames, varNames, vars };
