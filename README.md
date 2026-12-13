@@ -95,6 +95,34 @@ import { Table } from "@lensvault/ui";
 - Fades and sticky cells are painted in `--table-bg`, which is `bg` by default and `surface` inside a `Card`. Set it on a parent for any other background.
 - `className` goes on the box around the table.
 
+`Pagination` steps through a list whose length isn't known, such as a feed read newest first with an "older than" key. It shows ‹ 1 2 3 … ›, with a number only for each page already loaded:
+
+```tsx
+import { Pagination } from "@lensvault/ui";
+
+<Pagination
+  label="Runs pages"
+  pageCount={pages.length}
+  currentPage={currentPage}
+  hasMore={nextKey !== undefined}
+  onChange={setCurrentPage}
+  onLoadMore={async () => {
+    const page = await fetchRuns(nextKey);
+    setPages([...pages, page.runs]);
+    setNextKey(page.nextKey);
+    return page.runs.length > 0;
+  }}
+  noScript={{ newerHref: newerPageUrl, olderHref: olderPageUrl }}
+/>;
+```
+
+- The site holds the pages and the current page. The numbers and ‹ call `onChange` with a loaded page; so does › before the last loaded page.
+- On the last loaded page, › calls `onLoadMore`, which may be async. Resolve to `true` when a page was added: the component then moves to it, unless the visitor picked another page while it loaded. While it loads, a spinner replaces the ellipsis, › ignores clicks and a screen reader hears "Loading page 4"; the numbers still work. A rejection leaves the page as it was, so catch and show errors in `onLoadMore`.
+- Once `hasMore` is false, the ellipsis goes and › is disabled on the last page. Numbers never shift during a visit: page 1 is whatever loaded first.
+- It is a `nav` named by `label` (default "Pages"), with `aria-current="page"` on the current number. Disabled arrows keep their focus.
+- With `noScript`, the server's HTML has plain Newer and Older links to the given hrefs instead (each left out when its href is), swapped for the numbers once JavaScript runs. Without it, the server renders the numbers.
+- It sits under a `Table` or anything else; `className` goes on the `nav`.
+
 `Gallery` shows one picture at a time in a fixed frame, with ‹ and › to step through them and an "n / total" count:
 
 ```tsx

@@ -26,6 +26,11 @@ export {
   type LinkVariant,
 } from "./components/Link.js";
 export { Notice } from "./components/Notice.js";
+export {
+  Pagination,
+  type PaginationNoScriptLinks,
+  type PaginationProps,
+} from "./components/Pagination.js";
 export { Popover } from "./components/Popover.js";
 export { Progress } from "./components/Progress.js";
 export { Select, type SelectOption, type SelectProps } from "./components/Select.js";

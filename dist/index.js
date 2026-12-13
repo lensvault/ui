@@ -819,6 +819,114 @@ function Notice({ error = false, children }) {
 		children
 	});
 }
+var Pagination_module_default = {
+	pagination: "lv-Pagination-pagination",
+	list: "lv-Pagination-list",
+	arrow: "lv-Pagination-arrow",
+	page: "lv-Pagination-page",
+	more: "lv-Pagination-more",
+	loading: "lv-Pagination-loading",
+	spin: "lv-Pagination-spin",
+	status: "lv-Pagination-status"
+};
+// src/components/Pagination.tsx
+var noSubscription$1 = () => () => void 0;
+var useHydrated$1 = () => useSyncExternalStore(noSubscription$1, () => true, () => false);
+var pageNumbers = (count) => Array.from({ length: count }, (_, index) => index + 1);
+function Pagination({ pageCount, currentPage, hasMore, onChange, onLoadMore, label = "Pages", noScript, className }) {
+	const hydrated = useHydrated$1();
+	const [loadingPage, setLoadingPage] = useState();
+	const movedWhileLoadingRef = useRef(false);
+	if (noScript && !hydrated) return /* @__PURE__ */ jsxs("nav", {
+		"aria-label": label,
+		className: cx(Pagination_module_default.pagination, text_module_default.text, className),
+		children: [noScript.newerHref !== void 0 && /* @__PURE__ */ jsx(Link, {
+			href: noScript.newerHref,
+			rel: "prev",
+			children: "Newer"
+		}), noScript.olderHref !== void 0 && /* @__PURE__ */ jsx(Link, {
+			href: noScript.olderHref,
+			rel: "next",
+			children: "Older"
+		})]
+	});
+	const loading = loadingPage !== void 0;
+	const onFirst = currentPage <= 1;
+	const onLast = currentPage >= pageCount;
+	const nextUnavailable = onLast && (!hasMore || loading);
+	const goTo = (page) => {
+		if (loading) movedWhileLoadingRef.current = true;
+		onChange(page);
+	};
+	const loadMore = () => {
+		const nextPage = pageCount + 1;
+		const result = onLoadMore();
+		movedWhileLoadingRef.current = false;
+		setLoadingPage(nextPage);
+		Promise.resolve(result).then((added) => {
+			if (added && !movedWhileLoadingRef.current) onChange(nextPage);
+		}).finally(() => {
+			setLoadingPage(void 0);
+		});
+	};
+	const next = () => {
+		if (!onLast) goTo(currentPage + 1);
+		else if (!nextUnavailable) loadMore();
+	};
+	return /* @__PURE__ */ jsxs("nav", {
+		"aria-label": label,
+		className: cx(Pagination_module_default.pagination, text_module_default.text, className),
+		children: [/* @__PURE__ */ jsxs("ul", {
+			className: Pagination_module_default.list,
+			children: [
+				/* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: Pagination_module_default.arrow,
+					"aria-label": "Previous page",
+					"aria-disabled": onFirst,
+					onClick: () => {
+						if (!onFirst) goTo(currentPage - 1);
+					},
+					children: /* @__PURE__ */ jsx("span", {
+						"aria-hidden": "true",
+						children: "‹"
+					})
+				}) }),
+				pageNumbers(pageCount).map((page) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: Pagination_module_default.page,
+					"aria-label": `Page ${String(page)}`,
+					"aria-current": page === currentPage ? "page" : void 0,
+					onClick: () => {
+						if (page !== currentPage) goTo(page);
+					},
+					children: page
+				}) }, page)),
+				(hasMore || loading) && /* @__PURE__ */ jsx("li", {
+					"aria-hidden": "true",
+					className: cx(Pagination_module_default.more, loading && Pagination_module_default.loading),
+					children: loading ? "" : "…"
+				}),
+				/* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: Pagination_module_default.arrow,
+					"aria-label": loading && onLast ? "Loading next page" : "Next page",
+					"aria-disabled": nextUnavailable,
+					"aria-busy": loading || void 0,
+					onClick: next,
+					children: /* @__PURE__ */ jsx("span", {
+						"aria-hidden": "true",
+						children: "›"
+					})
+				}) })
+			]
+		}), /* @__PURE__ */ jsx("span", {
+			role: "status",
+			className: Pagination_module_default.status,
+			children: loadingPage === void 0 ? "" : `Loading page ${String(loadingPage)}`
+		})]
+	});
+}
 var Popover_module_default = {
 	wrap: "lv-Popover-wrap",
 	button: "lv-Popover-button",
@@ -1236,4 +1344,4 @@ function Toggle({ checked, onChange, disabled = false, children, ...rest }) {
 		}), /* @__PURE__ */ jsx("span", { children })]
 	});
 }
-export { Button, Card, Code, Columns, Details, Field, FilePicker, Gallery, KeyLabel, Link, Notice, Popover, Progress, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, quietLinkClassName, themeCss, tokenNames, varNames, vars };
+export { Button, Card, Code, Columns, Details, Field, FilePicker, Gallery, KeyLabel, Link, Notice, Pagination, Popover, Progress, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, quietLinkClassName, themeCss, tokenNames, varNames, vars };
