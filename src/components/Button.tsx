@@ -61,10 +61,9 @@ function checkReason(disabledReason: string | undefined) {
   }
 }
 
-function wrapped(control: ReactNode, { label, reason, disabledReason, className, reasonId }: Wrap) {
-  if (label === undefined && disabledReason === undefined) return control;
+function wrapped(control: ReactNode, { label, reason, reasonId }: Wrap) {
   return (
-    <Tooltip label={label} reason={reason} className={className}>
+    <Tooltip label={label} reason={reason}>
       {control}
       {reason !== undefined && (
         <span id={reasonId} className={s.reason}>
@@ -78,8 +77,6 @@ function wrapped(control: ReactNode, { label, reason, disabledReason, className,
 interface Wrap {
   label: string | undefined;
   reason: string | undefined;
-  disabledReason: string | undefined;
-  className: string | undefined;
   reasonId: string;
 }
 
@@ -87,9 +84,6 @@ export function Button(props: ButtonProps) {
   const reasonId = useId();
   const hydrated = useHydrated();
   checkReason(props.disabledReason);
-  const isWrapped = props.label !== undefined || props.disabledReason !== undefined;
-  const outerClassName = isWrapped ? props.className : undefined;
-  const innerClassName = isWrapped ? undefined : props.className;
   if (props.href !== undefined) {
     const {
       variant = "normal",
@@ -98,15 +92,13 @@ export function Button(props: ButtonProps) {
       disabledReason,
       href,
       children,
+      className,
       "aria-label": ariaLabel,
       "aria-describedby": describedBy,
       ...rest
     } = props;
     const reason = disabled ? disabledReason : undefined;
-    const look = lookOf(
-      { variant, label, reason, className: innerClassName, ariaLabel, describedBy },
-      reasonId,
-    );
+    const look = lookOf({ variant, label, reason, className, ariaLabel, describedBy }, reasonId);
     const control = (
       <a
         {...(disabled
@@ -127,13 +119,7 @@ export function Button(props: ButtonProps) {
         {children}
       </a>
     );
-    return wrapped(control, {
-      label,
-      reason,
-      disabledReason,
-      className: outerClassName,
-      reasonId,
-    });
+    return wrapped(control, { label, reason, reasonId });
   }
   const {
     variant = "normal",
@@ -141,6 +127,7 @@ export function Button(props: ButtonProps) {
     disabled = false,
     disabledReason,
     children,
+    className,
     onClick,
     "aria-label": ariaLabel,
     "aria-describedby": describedBy,
@@ -148,10 +135,7 @@ export function Button(props: ButtonProps) {
   } = props;
   const reason = disabled ? disabledReason : undefined;
   const focusable = reason !== undefined && hydrated;
-  const look = lookOf(
-    { variant, label, reason, className: innerClassName, ariaLabel, describedBy },
-    reasonId,
-  );
+  const look = lookOf({ variant, label, reason, className, ariaLabel, describedBy }, reasonId);
   const control = (
     <button
       type="button"
@@ -170,5 +154,5 @@ export function Button(props: ButtonProps) {
       {children}
     </button>
   );
-  return wrapped(control, { label, reason, disabledReason, className: outerClassName, reasonId });
+  return wrapped(control, { label, reason, reasonId });
 }

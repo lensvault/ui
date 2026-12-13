@@ -87,7 +87,7 @@ Labels are one or two words, verb first, with no articles or end punctuation ("S
 
 A disabled button says why, and the types enforce it: `disabled` needs `disabledReason`, so `<Button disabled>` alone doesn't compile, and an empty reason throws outside production. Once the page has hydrated it stays focusable (`aria-disabled` rather than `disabled`), ignores clicks and form submits, and shows the reason as a tooltip on mouse hover and keyboard focus. Until then it is natively disabled, so a form can't submit early. The reason is also in the server-rendered HTML as visually hidden text that is the button's description for screen readers, and with scripting off (`@media (scripting: none)`) it shows beside the button, where no tooltip can. An icon button's `label` is its `aria-label`. Tooltips show in the top layer, so a `Card` doesn't clip them, and stay inside the window. Escape hides a visible tooltip, and nothing else, until the pointer or focus leaves.
 
-Pass `disabledReason` whenever a button can be disabled, even while it isn't, so it keeps focus when it becomes disabled. A button with a tooltip or a reason is wrapped in a `<span>`, which takes its `className`.
+Every button is wrapped in the same `<span>`, styled `display: contents` so it adds no box: the button keeps its node and focus when it becomes disabled, with or without a reason, and a `link` button flows inside a paragraph. `className` always goes on the button or link itself.
 
 `SegmentedControl` picks one of a few options, such as a filter. It is a group of radio buttons, so arrow keys move the choice and it works in a plain form without JavaScript:
 

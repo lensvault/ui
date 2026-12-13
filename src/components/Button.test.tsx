@@ -324,15 +324,57 @@ describe("Button", () => {
     expect(link).toHaveFocus();
   });
 
-  it("puts the class name on the outermost element when the button has a tooltip", () => {
+  it.each([
+    ["a plain button", {}],
+    ["an icon button", { variant: "icon", label: "Close" }],
+    ["a disabled button", { disabled: true, disabledReason: "Nothing to close" }],
+  ] as const)("puts the class name on the control of %s", (_, props) => {
     render(
-      <Button variant="icon" label="Close" className="extra">
+      <Button {...props} className="extra">
+        Close
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Close" });
+    expect(button).toHaveClass("extra");
+    expect(button.parentElement).not.toHaveClass("extra");
+  });
+
+  it("keeps the same button and focus when the reason comes and goes with disabled", () => {
+    const { rerender } = render(<Button className="extra">Save</Button>);
+    const button = screen.getByRole("button", { name: "Save" });
+    act(() => {
+      button.focus();
+    });
+    rerender(
+      <Button className="extra" disabled disabledReason="Saving">
+        Save
+      </Button>,
+    );
+    expect(screen.getByRole("button", { name: "Save" })).toBe(button);
+    expect(button).toHaveFocus();
+    expect(button).toHaveClass("extra");
+    rerender(<Button className="extra">Save</Button>);
+    expect(screen.getByRole("button", { name: "Save" })).toBe(button);
+    expect(button).toHaveFocus();
+  });
+
+  it("places the tooltip by the control, since its wrapper has no box", async () => {
+    render(
+      <Button variant="icon" label="Close">
         ×
       </Button>,
     );
     const button = screen.getByRole("button", { name: "Close" });
-    expect(button).not.toHaveClass("extra");
-    expect(button.parentElement).toHaveClass("extra");
+    vi.spyOn(button, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 100, y: 200, width: 40, height: 40 }),
+    );
+    await userEvent.hover(button);
+    expect(screen.getByText("Close").parentElement).toHaveStyle({ top: "246px" });
+  });
+
+  it("wraps the control in an element with no box, so a link button flows in a paragraph", () => {
+    const css = readFileSync(join(import.meta.dirname, "Tooltip.module.css"), "utf8");
+    expect(/\.wrap \{([^}]*)\}/.exec(css)?.[1]?.trim()).toBe("display: contents;");
   });
 
   it("puts the tooltip in the top layer once mounted", () => {

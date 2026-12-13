@@ -52,12 +52,10 @@ const isFocusVisible = (element: Element) =>
 export function Tooltip({
   label,
   reason,
-  className,
   children,
 }: {
   label: string | undefined;
   reason: string | undefined;
-  className: string | undefined;
   children: ReactNode;
 }) {
   const [hovered, setHovered] = useState(false);
@@ -84,14 +82,14 @@ export function Tooltip({
   }, [shown]);
 
   useClientLayoutEffect(() => {
-    const wrap = wrapRef.current;
+    const control = wrapRef.current?.firstElementChild;
     const tip = tipRef.current;
-    if (!shown || !wrap || !tip) return;
+    if (!shown || !control || !tip) return;
     const inTopLayer = canUsePopover();
     if (inTopLayer) tip.showPopover();
     const place = () => {
       const { topPx, leftPx } = placeTip(
-        wrap.getBoundingClientRect(),
+        control.getBoundingClientRect(),
         { widthPx: tip.offsetWidth, heightPx: tip.offsetHeight },
         { widthPx: document.documentElement.clientWidth, heightPx: window.innerHeight },
       );
@@ -112,7 +110,7 @@ export function Tooltip({
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- only watches hover and focus around the control inside, so the tip stays while the pointer is over it
     <span
       ref={wrapRef}
-      className={cx(s.wrap, className)}
+      className={s.wrap}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setHovered(true);
       }}

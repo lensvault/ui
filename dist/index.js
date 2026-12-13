@@ -110,7 +110,7 @@ function useHydrated() {
 var useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 var canUsePopover = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
 var isFocusVisible = (element) => !CSS.supports("selector(:focus-visible)") || element.matches(":focus-visible");
-function Tooltip({ label, reason, className, children }) {
+function Tooltip({ label, reason, children }) {
 	const [hovered, setHovered] = useState(false);
 	const [focused, setFocused] = useState(false);
 	const [dismissed, setDismissed] = useState(false);
@@ -133,13 +133,13 @@ function Tooltip({ label, reason, className, children }) {
 		};
 	}, [shown]);
 	useClientLayoutEffect(() => {
-		const wrap = wrapRef.current;
+		const control = wrapRef.current?.firstElementChild;
 		const tip = tipRef.current;
-		if (!shown || !wrap || !tip) return;
+		if (!shown || !control || !tip) return;
 		const inTopLayer = canUsePopover();
 		if (inTopLayer) tip.showPopover();
 		const place = () => {
-			const { topPx, leftPx } = placeTip(wrap.getBoundingClientRect(), {
+			const { topPx, leftPx } = placeTip(control.getBoundingClientRect(), {
 				widthPx: tip.offsetWidth,
 				heightPx: tip.offsetHeight
 			}, {
@@ -160,7 +160,7 @@ function Tooltip({ label, reason, className, children }) {
 	}, [shown]);
 	return /* @__PURE__ */ jsxs("span", {
 		ref: wrapRef,
-		className: cx(Tooltip_module_default.wrap, className),
+		className: Tooltip_module_default.wrap,
 		onPointerEnter: (event) => {
 			if (event.pointerType === "mouse") setHovered(true);
 		},
@@ -207,12 +207,10 @@ function lookOf({ variant, label, reason, className, ariaLabel, describedBy }, r
 function checkReason(disabledReason) {
 	if (disabledReason === "" && process.env.NODE_ENV !== "production") throw new Error("Button: disabledReason is an empty string. Say why the button is disabled, or leave disabledReason out.");
 }
-function wrapped(control, { label, reason, disabledReason, className, reasonId }) {
-	if (label === void 0 && disabledReason === void 0) return control;
+function wrapped(control, { label, reason, reasonId }) {
 	return /* @__PURE__ */ jsxs(Tooltip, {
 		label,
 		reason,
-		className,
 		children: [control, reason !== void 0 && /* @__PURE__ */ jsx("span", {
 			id: reasonId,
 			className: Button_module_default.reason,
@@ -224,17 +222,14 @@ function Button(props) {
 	const reasonId = useId();
 	const hydrated = useHydrated();
 	checkReason(props.disabledReason);
-	const isWrapped = props.label !== void 0 || props.disabledReason !== void 0;
-	const outerClassName = isWrapped ? props.className : void 0;
-	const innerClassName = isWrapped ? void 0 : props.className;
 	if (props.href !== void 0) {
-		const { variant = "normal", label, disabled = false, disabledReason, href, children, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
+		const { variant = "normal", label, disabled = false, disabledReason, href, children, className, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
 		const reason = disabled ? disabledReason : void 0;
 		const look = lookOf({
 			variant,
 			label,
 			reason,
-			className: innerClassName,
+			className,
 			ariaLabel,
 			describedBy
 		}, reasonId);
@@ -258,19 +253,17 @@ function Button(props) {
 		}), {
 			label,
 			reason,
-			disabledReason,
-			className: outerClassName,
 			reasonId
 		});
 	}
-	const { variant = "normal", label, disabled = false, disabledReason, children, onClick, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
+	const { variant = "normal", label, disabled = false, disabledReason, children, className, onClick, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
 	const reason = disabled ? disabledReason : void 0;
 	const focusable = reason !== void 0 && hydrated;
 	const look = lookOf({
 		variant,
 		label,
 		reason,
-		className: innerClassName,
+		className,
 		ariaLabel,
 		describedBy
 	}, reasonId);
@@ -291,8 +284,6 @@ function Button(props) {
 	}), {
 		label,
 		reason,
-		disabledReason,
-		className: outerClassName,
 		reasonId
 	});
 }

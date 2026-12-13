@@ -97,12 +97,7 @@
   }
 }
 .lv-Tooltip-wrap {
-  display: inline-flex;
-  align-items: center;
-}
-
-.lv-Tooltip-wrap > :first-child {
-  flex-grow: 1;
+  display: contents;
 }
 
 .lv-Tooltip-tip {

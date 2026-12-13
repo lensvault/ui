@@ -8,10 +8,9 @@ export declare function placeTip(anchor: Pick<DOMRect, "top" | "bottom" | "left"
     leftPx: number;
 };
 export declare function useHydrated(): boolean;
-export declare function Tooltip({ label, reason, className, children, }: {
+export declare function Tooltip({ label, reason, children, }: {
     label: string | undefined;
     reason: string | undefined;
-    className: string | undefined;
     children: ReactNode;
 }): import("react").JSX.Element;
 export {};
