@@ -46,6 +46,17 @@ describe("Link", () => {
     expect(link).not.toHaveClass(linkClassName);
   });
 
+  it("underlines a quiet link at rest, so it doesn't rely on colour or position", () => {
+    render(
+      <Link href="/lenses" variant="quiet">
+        Lenses
+      </Link>,
+    );
+    expect(getComputedStyle(screen.getByRole("link", { name: "Lenses" })).textDecoration).toMatch(
+      /underline/,
+    );
+  });
+
   it("exports a quiet class name for router links, apart from the default one", () => {
     expect(quietLinkClassName).not.toBe("");
     expect(quietLinkClassName).not.toBe(linkClassName);

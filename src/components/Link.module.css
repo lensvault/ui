@@ -18,14 +18,15 @@
 
 .quiet {
   color: var(--lv-ink);
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--lv-muted);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
 .quiet:hover,
 .quiet:focus-visible {
-  text-decoration-line: underline;
+  text-decoration-color: currentcolor;
 }
 
 .quiet:focus-visible {

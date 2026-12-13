@@ -6,6 +6,7 @@ export { Card, type CardProps } from "./components/Card.js";
 export { Code } from "./components/Code.js";
 export { Columns, type ColumnsProps } from "./components/Columns.js";
 export { Details } from "./components/Details.js";
+export { Facts, type Fact } from "./components/Facts.js";
 export { Field, type FieldProps } from "./components/Field.js";
 export { type FieldControlIds } from "./components/field-control.js";
 export { FilePicker, type FilePickerProps } from "./components/FilePicker.js";
@@ -15,6 +16,7 @@ export { Link, linkClassName, quietLinkClassName, type LinkProps, type LinkVaria
 export { Notice } from "./components/Notice.js";
 export { Popover } from "./components/Popover.js";
 export { Progress } from "./components/Progress.js";
+export { SegmentedControl, type SegmentedControlOption, type SegmentedControlProps, } from "./components/SegmentedControl.js";
 export { Select, type SelectOption, type SelectProps } from "./components/Select.js";
 export { Skeleton } from "./components/Skeleton.js";
 export { Spinner } from "./components/Spinner.js";

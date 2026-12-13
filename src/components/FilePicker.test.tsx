@@ -42,7 +42,7 @@ describe("FilePicker", () => {
   it("shows the chosen file with its size, and removes it", async () => {
     const onChange = vi.fn();
     render(<FilePicker file={sample} onChange={onChange} />);
-    expect(screen.getByText("route.gpx", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(/^route\.gpx/)).toBeInTheDocument();
     expect(screen.getByText("2 kB")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Remove route.gpx" }));
     expect(onChange).toHaveBeenCalledWith(undefined);
