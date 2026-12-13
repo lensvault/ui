@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 import { flushSync } from "react-dom";
 // src/theme/theme.ts
@@ -106,7 +106,7 @@ function placeTip(anchor, tip, view) {
 	};
 }
 var subscribeToNothing = () => () => void 0;
-function useHydrated$1() {
+function useHydrated$2() {
 	return useSyncExternalStore(subscribeToNothing, () => true, () => false);
 }
 var useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -117,7 +117,7 @@ function Tooltip({ label, reason, children }) {
 	const [focused, setFocused] = useState(false);
 	const [tapped, setTapped] = useState(false);
 	const [dismissed, setDismissed] = useState(false);
-	const hydrated = useHydrated$1();
+	const hydrated = useHydrated$2();
 	const wrapRef = useRef(null);
 	const tipRef = useRef(null);
 	const hasTip = label !== void 0 || reason !== void 0;
@@ -242,7 +242,7 @@ function wrapped(control, { label, reason, reasonId }) {
 }
 function Button(props) {
 	const reasonId = useId();
-	const hydrated = useHydrated$1();
+	const hydrated = useHydrated$2();
 	checkReason(props.disabledReason);
 	if (props.href !== void 0) {
 		const { variant = "normal", label, disabled = false, disabledReason, href, children, className, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
@@ -1022,6 +1022,157 @@ function Notice({ error = false, children }) {
 		children
 	});
 }
+var Pagination_module_default = {
+	pagination: "lv-Pagination-pagination",
+	list: "lv-Pagination-list",
+	arrow: "lv-Pagination-arrow",
+	page: "lv-Pagination-page",
+	more: "lv-Pagination-more",
+	loading: "lv-Pagination-loading",
+	spin: "lv-Pagination-spin",
+	status: "lv-Pagination-status"
+};
+// src/components/Pagination.tsx
+var noSubscription$1 = () => () => void 0;
+var useHydrated$1 = () => useSyncExternalStore(noSubscription$1, () => true, () => false);
+var relFor = (rel, href) => isExternalHref(href) ? `${rel} noreferrer` : rel;
+var loadReducer = (state, action) => {
+	switch (action.type) {
+		case "start": return { loading: action.load };
+		case "settled":
+			if (state.loading?.id !== action.id) return state;
+			return action.added ? { moving: state.loading } : {};
+		case "clear": return {};
+		case "clearMove": return state.loading ? { loading: state.loading } : {};
+	}
+};
+var useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+var reportFailure = (error) => {
+	if (typeof globalThis.reportError === "function") globalThis.reportError(error);
+	else queueMicrotask(() => {
+		throw error;
+	});
+};
+var pageNumbers = (count) => Array.from({ length: count }, (_, index) => index + 1);
+function Pagination({ pageCount, currentPage, hasMore, onChange, onLoadMore, label = "Pages", noScript, className }) {
+	const hydrated = useHydrated$1();
+	const [{ loading: pendingLoad, moving }, dispatch] = useReducer(loadReducer, {});
+	const loadIdRef = useRef(0);
+	const onChangeRef = useRef(onChange);
+	useIsomorphicLayoutEffect(() => {
+		onChangeRef.current = onChange;
+	});
+	if (pendingLoad !== void 0 && pageCount < pendingLoad.startPageCount) dispatch({ type: "clear" });
+	else if (moving !== void 0 && (pageCount < moving.startPageCount || currentPage !== moving.startPage)) dispatch({ type: "clearMove" });
+	const moveReady = moving !== void 0 && pageCount >= moving.page ? moving : void 0;
+	useEffect(() => {
+		if (moveReady) onChangeRef.current(moveReady.page);
+	}, [moveReady]);
+	if (noScript && !hydrated) return /* @__PURE__ */ jsxs("nav", {
+		"aria-label": label,
+		className: cx(Pagination_module_default.pagination, text_module_default.text, className),
+		children: [noScript.newerHref !== void 0 && /* @__PURE__ */ jsx(Link, {
+			href: noScript.newerHref,
+			rel: relFor("prev", noScript.newerHref),
+			children: "Newer"
+		}), noScript.olderHref !== void 0 && /* @__PURE__ */ jsx(Link, {
+			href: noScript.olderHref,
+			rel: relFor("next", noScript.olderHref),
+			children: "Older"
+		})]
+	});
+	const loadingPage = pendingLoad?.page;
+	const loading = loadingPage !== void 0;
+	const onFirst = currentPage <= 1;
+	const onLast = currentPage >= pageCount;
+	const nextUnavailable = onLast && (!hasMore || loading);
+	const loadMore = () => {
+		loadIdRef.current += 1;
+		const id = loadIdRef.current;
+		dispatch({
+			type: "start",
+			load: {
+				id,
+				page: pageCount + 1,
+				startPageCount: pageCount,
+				startPage: currentPage
+			}
+		});
+		new Promise((resolve) => {
+			resolve(onLoadMore());
+		}).then((added) => {
+			dispatch({
+				type: "settled",
+				id,
+				added
+			});
+		}).catch((error) => {
+			dispatch({
+				type: "settled",
+				id,
+				added: false
+			});
+			reportFailure(error);
+		});
+	};
+	const next = () => {
+		if (!onLast) onChange(currentPage + 1);
+		else if (!nextUnavailable) loadMore();
+	};
+	return /* @__PURE__ */ jsxs("nav", {
+		"aria-label": label,
+		className: cx(Pagination_module_default.pagination, text_module_default.text, className),
+		children: [/* @__PURE__ */ jsxs("ul", {
+			className: Pagination_module_default.list,
+			children: [
+				/* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: Pagination_module_default.arrow,
+					"aria-label": "Previous page",
+					"aria-disabled": onFirst,
+					onClick: () => {
+						if (!onFirst) onChange(currentPage - 1);
+					},
+					children: /* @__PURE__ */ jsx("span", {
+						"aria-hidden": "true",
+						children: "‹"
+					})
+				}) }),
+				pageNumbers(pageCount).map((page) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: Pagination_module_default.page,
+					"aria-label": `Page ${String(page)}`,
+					"aria-current": page === currentPage ? "page" : void 0,
+					onClick: () => {
+						if (page !== currentPage) onChange(page);
+					},
+					children: page
+				}) }, page)),
+				(hasMore || loading) && /* @__PURE__ */ jsx("li", {
+					"aria-hidden": "true",
+					className: cx(Pagination_module_default.more, loading && Pagination_module_default.loading),
+					children: loading ? "" : "…"
+				}),
+				/* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx("button", {
+					type: "button",
+					className: Pagination_module_default.arrow,
+					"aria-label": loading && onLast ? "Loading next page" : "Next page",
+					"aria-disabled": nextUnavailable,
+					"aria-busy": loading && onLast || void 0,
+					onClick: next,
+					children: /* @__PURE__ */ jsx("span", {
+						"aria-hidden": "true",
+						children: "›"
+					})
+				}) })
+			]
+		}), /* @__PURE__ */ jsx("span", {
+			role: "status",
+			className: Pagination_module_default.status,
+			children: loadingPage === void 0 ? "" : `Loading page ${String(loadingPage)}`
+		})]
+	});
+}
 var Popover_module_default = {
 	wrap: "lv-Popover-wrap",
 	button: "lv-Popover-button",
@@ -1537,4 +1688,4 @@ function Toggle({ checked, onChange, disabled = false, children, ...rest }) {
 		}), /* @__PURE__ */ jsx("span", { children })]
 	});
 }
-export { Button, Card, Code, Columns, Details, Facts, Field, FilePicker, Gallery, KeyLabel, Link, Notice, Popover, Progress, SegmentedControl, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, quietLinkClassName, themeCss, tokenNames, varNames, vars };
+export { Button, Card, Code, Columns, Details, Facts, Field, FilePicker, Gallery, KeyLabel, Link, Notice, Pagination, Popover, Progress, SegmentedControl, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, quietLinkClassName, themeCss, tokenNames, varNames, vars };

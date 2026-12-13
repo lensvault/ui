@@ -588,6 +588,103 @@
 .lv-Notice-error {
   border-left-color: var(--lv-bad);
 }
+.lv-Pagination-pagination {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lv-gap-xs) var(--lv-gap-m);
+}
+
+.lv-Pagination-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lv-gap-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lv-Pagination-arrow,
+.lv-Pagination-page {
+  box-sizing: border-box;
+  min-width: var(--lv-control-height);
+  min-height: var(--lv-control-height);
+  padding: 0 var(--lv-gap-xs);
+  border: 1px solid transparent;
+  border-radius: var(--lv-radius-small);
+  background: none;
+  color: var(--lv-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lv-Pagination-arrow {
+  font-size: 1.5em;
+  line-height: 1;
+}
+
+.lv-Pagination-arrow:hover,
+.lv-Pagination-page:hover {
+  border-color: var(--lv-muted);
+}
+
+.lv-Pagination-arrow:focus-visible,
+.lv-Pagination-page:focus-visible {
+  outline: 2px solid var(--lv-selected);
+  outline-offset: 2px;
+}
+
+.lv-Pagination-arrow[aria-disabled="true"] {
+  border-color: transparent;
+  color: var(--lv-muted);
+  cursor: default;
+}
+
+.lv-Pagination-page[aria-current="page"] {
+  border-color: var(--lv-ink);
+  font-weight: 600;
+  cursor: default;
+}
+
+.lv-Pagination-more {
+  display: grid;
+  min-width: 1.5em;
+  place-items: center;
+  color: var(--lv-muted);
+}
+
+.lv-Pagination-loading::after {
+  width: 0.75em;
+  height: 0.75em;
+  border: 2px solid var(--lv-line);
+  border-top-color: var(--lv-selected);
+  border-radius: 50%;
+  content: "";
+  animation: lv-Pagination-spin 0.8s linear infinite;
+}
+
+.lv-Pagination-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes lv-Pagination-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-Pagination-loading::after {
+    animation-duration: 2.4s;
+  }
+}
 .lv-Popover-wrap {
   position: relative;
   display: inline-block;

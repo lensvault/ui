@@ -14,6 +14,7 @@ export { Gallery, type GalleryPicture, type GalleryProps } from "./components/Ga
 export { KeyLabel } from "./components/KeyLabel.js";
 export { Link, linkClassName, quietLinkClassName, type LinkProps, type LinkVariant, } from "./components/Link.js";
 export { Notice } from "./components/Notice.js";
+export { Pagination, type PaginationNoScriptLinks, type PaginationProps, } from "./components/Pagination.js";
 export { Popover } from "./components/Popover.js";
 export { Progress } from "./components/Progress.js";
 export { SegmentedControl, type SegmentedControlOption, type SegmentedControlProps, } from "./components/SegmentedControl.js";
