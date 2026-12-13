@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Facts } from "./Facts.js";
 
 describe("Facts", () => {
@@ -17,5 +17,20 @@ describe("Facts", () => {
     expect(terms.map((term) => term.textContent)).toEqual(["Mount", "Released"]);
     expect(definitions.map((definition) => definition.textContent)).toEqual(["Canon RF", "2021"]);
     expect(screen.getByText("2021").tagName).toBe("TIME");
+  });
+
+  it("lists facts that share a name without a key clash", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(
+      <Facts
+        facts={[
+          { name: "Price", value: "A$1,299" },
+          { name: "Price", value: "A$1,349" },
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole("term")).toHaveLength(2);
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });

@@ -85,7 +85,7 @@ Links navigate and buttons act. `Button` comes in four kinds, and none of them i
 
 Labels are one or two words, verb first, with no articles or end punctuation ("Save", "Run once", "Add store"). A `link` button is never underlined at rest, which tells it apart from a link.
 
-A disabled button says why in `disabledReason`. With a reason it stays focusable (`aria-disabled` rather than `disabled`), ignores clicks and form submits, shows the reason as a tooltip on hover and keyboard focus, and has it as its description for screen readers. Without one it is natively disabled and skipped by Tab. Escape hides a tooltip until the pointer or focus leaves.
+A disabled button says why in `disabledReason`, which must not be empty (an empty string throws outside production). With a reason it stays focusable (`aria-disabled` rather than `disabled`), ignores clicks and form submits, shows the reason as a tooltip on mouse hover and keyboard focus, and has it as its description for screen readers. Until the page hydrates it is natively disabled, so a form can't submit early, and without JavaScript the reason shows as text beside it. Without a reason it is natively disabled and skipped by Tab. Tooltips show in the top layer, so a `Card` doesn't clip them, and stay inside the window. Escape hides a visible tooltip, and nothing else, until the pointer or focus leaves. Pass `disabledReason` whenever the button can be disabled, even while it isn't, so it keeps focus when it becomes disabled. A button with a tooltip is wrapped in a `<span>`, which takes its `className`.
 
 `SegmentedControl` picks one of a few options, such as a filter. It is a group of radio buttons, so arrow keys move the choice and it works in a plain form without JavaScript:
 

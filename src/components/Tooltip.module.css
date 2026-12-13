@@ -1,17 +1,23 @@
 .wrap {
-  position: relative;
   display: inline-flex;
 }
 
+.wrap > :first-child {
+  flex-grow: 1;
+}
+
 .tip {
-  position: absolute;
+  position: fixed;
   z-index: 50;
-  top: calc(100% + 6px);
-  left: 50%;
+  inset: auto;
   display: none;
+  box-sizing: border-box;
   width: max-content;
-  max-width: 240px;
+  height: auto;
+  max-width: min(240px, calc(100vw - 32px));
+  margin: 0;
   padding: 2px var(--lv-gap-s);
+  overflow: visible;
   border: 1px solid var(--lv-line);
   border-radius: var(--lv-radius-small);
   background: var(--lv-raised);
@@ -22,16 +28,40 @@
   font-weight: 400;
   line-height: 1.4;
   text-align: center;
-  translate: -50% 0;
 }
 
 .tip::before {
   content: "";
   position: absolute;
-  inset: -7px 0 auto;
-  height: 7px;
+  inset: -7px 0;
+  z-index: -1;
+}
+
+.label {
+  display: block;
 }
 
 .shown {
   display: block;
+}
+
+@media (scripting: none) {
+  .withReason {
+    position: static;
+    display: inline;
+    align-self: center;
+    width: auto;
+    max-width: none;
+    margin-left: var(--lv-gap-s);
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    text-align: start;
+  }
+
+  .withReason::before,
+  .withReason .label {
+    display: none;
+  }
 }

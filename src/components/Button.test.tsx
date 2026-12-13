@@ -1,7 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Button } from "./Button.js";
+import tooltipStyles from "./Tooltip.module.css";
 
 describe("Button", () => {
   it("is a plain button that doesn't submit forms", async () => {
@@ -230,5 +233,168 @@ describe("Button", () => {
   it("keeps a class name passed in", () => {
     render(<Button className="extra">Save</Button>);
     expect(screen.getByRole("button", { name: "Save" })).toHaveClass("extra");
+  });
+
+  it("renders a disabled button with a reason natively disabled on the server, with the reason as text", () => {
+    const html = renderToString(
+      <form>
+        <Button type="submit" disabled disabledReason="Fill in a name">
+          Send
+        </Button>
+      </form>,
+    );
+    const page = document.createElement("div");
+    page.innerHTML = html;
+    const button = page.querySelector("button");
+    expect(button).toHaveAttribute("disabled");
+    expect(button).not.toHaveAttribute("aria-disabled");
+    expect(page.querySelector("[popover]")).toBeNull();
+    const reason = page.querySelector(`.${tooltipStyles.withReason ?? "missing"}`);
+    expect(reason).toHaveTextContent("Fill in a name");
+  });
+
+  it("switches from native disabled to aria-disabled once hydrated", async () => {
+    const element = (
+      <Button type="submit" disabled disabledReason="Fill in a name">
+        Send
+      </Button>
+    );
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(element);
+    document.body.append(container);
+    expect(container.querySelector("button")).toBeDisabled();
+    const root = await act(() => hydrateRoot(container, element));
+    const button = screen.getByRole("button", { name: "Send" });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  const kinds: [string, { variant: "normal" } | { variant: "icon"; label: string }][] = [
+    ["a button", { variant: "normal" }],
+    ["an icon button", { variant: "icon", label: "Save" }],
+  ];
+
+  it.each(kinds)("keeps focus on %s when disabled flips", (_, kind) => {
+    const { rerender } = render(
+      <Button {...kind} disabledReason="Nothing to save">
+        Save
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Save" });
+    act(() => {
+      button.focus();
+    });
+    rerender(
+      <Button {...kind} disabled disabledReason="Nothing to save">
+        Save
+      </Button>,
+    );
+    expect(screen.getByRole("button", { name: "Save" })).toBe(button);
+    expect(button).toHaveFocus();
+    rerender(
+      <Button {...kind} disabledReason="Nothing to save">
+        Save
+      </Button>,
+    );
+    expect(button).toHaveFocus();
+  });
+
+  it("keeps focus on a link when disabled flips", () => {
+    const { rerender } = render(
+      <Button href="/stores/new" disabledReason="Admins only">
+        Add store
+      </Button>,
+    );
+    const link = screen.getByRole("link", { name: "Add store" });
+    act(() => {
+      link.focus();
+    });
+    rerender(
+      <Button href="/stores/new" disabled disabledReason="Admins only">
+        Add store
+      </Button>,
+    );
+    expect(screen.getByRole("link", { name: "Add store" })).toBe(link);
+    expect(link).toHaveFocus();
+  });
+
+  it("puts the class name on the outermost element when the button has a tooltip", () => {
+    render(
+      <Button variant="icon" label="Close" className="extra">
+        ×
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Close" });
+    expect(button).not.toHaveClass("extra");
+    expect(button.parentElement).toHaveClass("extra");
+  });
+
+  it("puts the tooltip in the top layer once mounted", () => {
+    render(
+      <Button variant="icon" label="Close">
+        ×
+      </Button>,
+    );
+    expect(screen.getByText("Close").parentElement).toHaveAttribute("popover", "manual");
+  });
+
+  it("shows the tooltip for a mouse but not for a touch", () => {
+    render(
+      <Button variant="icon" label="Close">
+        ×
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Close" });
+    const tip = screen.getByText("Close");
+    fireEvent.pointerOver(button, { pointerType: "touch" });
+    expect(tip).not.toBeVisible();
+    fireEvent.pointerOut(button, { pointerType: "touch" });
+    fireEvent.pointerOver(button, { pointerType: "mouse" });
+    expect(tip).toBeVisible();
+  });
+
+  it("shows the tooltip on any focus where :focus-visible isn't supported", async () => {
+    const supports = vi.spyOn(CSS, "supports").mockReturnValue(false);
+    render(
+      <Button variant="icon" label="Close">
+        ×
+      </Button>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByText("Close")).toBeVisible();
+    supports.mockRestore();
+  });
+
+  it("stops Escape only when it hides a visible tooltip", async () => {
+    const onKeyDown = vi.fn();
+    document.addEventListener("keydown", onKeyDown);
+    render(
+      <Button variant="icon" label="Close">
+        ×
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Close" });
+    await userEvent.hover(button);
+    await userEvent.keyboard("{Escape}");
+    expect(onKeyDown).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(onKeyDown).toHaveBeenCalledOnce();
+    document.removeEventListener("keydown", onKeyDown);
+  });
+
+  it("throws on an empty reason", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(() =>
+      render(
+        <Button disabled disabledReason="">
+          Save
+        </Button>,
+      ),
+    ).toThrow(/disabledReason is an empty string/);
+    vi.restoreAllMocks();
   });
 });

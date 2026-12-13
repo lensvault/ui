@@ -37,11 +37,27 @@
   color: var(--lv-accent-ink);
 }
 
+.lv-Button-primary:hover:not([aria-disabled="true"], :disabled) {
+  border-color: color-mix(in srgb, var(--lv-accent) 80%, var(--lv-ink));
+  background: color-mix(in srgb, var(--lv-accent) 80%, var(--lv-ink));
+}
+
 .lv-Button-link {
+  position: relative;
   min-height: 0;
   padding: 0;
   border: 0;
   line-height: inherit;
+}
+
+.lv-Button-link::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 24px);
+  height: max(100%, 24px);
+  translate: -50% -50%;
 }
 
 .lv-Button-link:hover:not([aria-disabled="true"], :disabled) {
@@ -58,19 +74,25 @@
   background: var(--lv-raised);
 }
 .lv-Tooltip-wrap {
-  position: relative;
   display: inline-flex;
 }
 
+.lv-Tooltip-wrap > :first-child {
+  flex-grow: 1;
+}
+
 .lv-Tooltip-tip {
-  position: absolute;
+  position: fixed;
   z-index: 50;
-  top: calc(100% + 6px);
-  left: 50%;
+  inset: auto;
   display: none;
+  box-sizing: border-box;
   width: max-content;
-  max-width: 240px;
+  height: auto;
+  max-width: min(240px, calc(100vw - 32px));
+  margin: 0;
   padding: 2px var(--lv-gap-s);
+  overflow: visible;
   border: 1px solid var(--lv-line);
   border-radius: var(--lv-radius-small);
   background: var(--lv-raised);
@@ -81,18 +103,42 @@
   font-weight: 400;
   line-height: 1.4;
   text-align: center;
-  translate: -50% 0;
 }
 
 .lv-Tooltip-tip::before {
   content: "";
   position: absolute;
-  inset: -7px 0 auto;
-  height: 7px;
+  inset: -7px 0;
+  z-index: -1;
+}
+
+.lv-Tooltip-label {
+  display: block;
 }
 
 .lv-Tooltip-shown {
   display: block;
+}
+
+@media (scripting: none) {
+  .lv-Tooltip-withReason {
+    position: static;
+    display: inline;
+    align-self: center;
+    width: auto;
+    max-width: none;
+    margin-left: var(--lv-gap-s);
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    text-align: start;
+  }
+
+  .lv-Tooltip-withReason::before,
+  .lv-Tooltip-withReason .lv-Tooltip-label {
+    display: none;
+  }
 }
 .lv-Card-card {
   display: flex;
@@ -584,6 +630,12 @@
   max-width: 100%;
   border: 1px solid var(--lv-muted);
   border-radius: var(--lv-radius-small);
+  overflow: hidden;
+}
+
+.lv-SegmentedControl-group:has(input:focus-visible) {
+  outline: 2px solid var(--lv-selected);
+  outline-offset: 2px;
 }
 
 .lv-SegmentedControl-option {
@@ -606,20 +658,14 @@
   padding: 0 12px;
   font-weight: 600;
   cursor: pointer;
-}
-
-.lv-SegmentedControl-option:not(:first-child) span {
-  border-left: 1px solid var(--lv-muted);
+  box-shadow:
+    -1px 0 0 var(--lv-muted),
+    0 -1px 0 var(--lv-muted);
 }
 
 .lv-SegmentedControl-option input:checked + span {
   background: var(--lv-selected);
   color: var(--lv-selected-ink);
-}
-
-.lv-SegmentedControl-option input:focus-visible + span {
-  outline: 2px solid var(--lv-selected);
-  outline-offset: 2px;
 }
 .lv-input-input {
   box-sizing: border-box;

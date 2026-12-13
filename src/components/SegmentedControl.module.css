@@ -4,6 +4,12 @@
   max-width: 100%;
   border: 1px solid var(--lv-muted);
   border-radius: var(--lv-radius-small);
+  overflow: hidden;
+}
+
+.group:has(input:focus-visible) {
+  outline: 2px solid var(--lv-selected);
+  outline-offset: 2px;
 }
 
 .option {
@@ -26,18 +32,12 @@
   padding: 0 12px;
   font-weight: 600;
   cursor: pointer;
-}
-
-.option:not(:first-child) span {
-  border-left: 1px solid var(--lv-muted);
+  box-shadow:
+    -1px 0 0 var(--lv-muted),
+    0 -1px 0 var(--lv-muted);
 }
 
 .option input:checked + span {
   background: var(--lv-selected);
   color: var(--lv-selected-ink);
-}
-
-.option input:focus-visible + span {
-  outline: 2px solid var(--lv-selected);
-  outline-offset: 2px;
 }

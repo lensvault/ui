@@ -2,7 +2,7 @@ import { type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode, u
 import s from "./Button.module.css";
 import { cx } from "./cx.js";
 import { isExternalHref } from "./is-external-href.js";
-import { Tooltip } from "./Tooltip.js";
+import { Tooltip, useHydrated } from "./Tooltip.js";
 
 export type ButtonVariant = "primary" | "normal" | "link" | "icon";
 
@@ -55,30 +55,38 @@ function lookOf(
   };
 }
 
-function withTip(
-  control: ReactNode,
-  label: string | undefined,
-  reason: string | undefined,
-  reasonId: string,
-) {
-  if (label === undefined && reason === undefined) return control;
+function checkReason(disabledReason: string | undefined) {
+  if (disabledReason === "" && process.env.NODE_ENV !== "production") {
+    throw new Error(
+      "Button: disabledReason is an empty string. Say why the button is disabled, or leave disabledReason out.",
+    );
+  }
+}
+
+function wrapped(control: ReactNode, { label, reason, disabledReason, className, reasonId }: Wrap) {
+  if (label === undefined && disabledReason === undefined) return control;
   return (
-    <Tooltip
-      tip={
-        <>
-          {label !== undefined && <span aria-hidden="true">{label}</span>}
-          {label !== undefined && reason !== undefined && <br />}
-          {reason !== undefined && <span id={reasonId}>{reason}</span>}
-        </>
-      }
-    >
+    <Tooltip label={label} reason={reason} reasonId={reasonId} className={className}>
       {control}
     </Tooltip>
   );
 }
 
+interface Wrap {
+  label: string | undefined;
+  reason: string | undefined;
+  disabledReason: string | undefined;
+  className: string | undefined;
+  reasonId: string;
+}
+
 export function Button(props: ButtonProps) {
   const reasonId = useId();
+  const hydrated = useHydrated();
+  checkReason(props.disabledReason);
+  const isWrapped = props.label !== undefined || props.disabledReason !== undefined;
+  const outerClassName = isWrapped ? props.className : undefined;
+  const innerClassName = isWrapped ? undefined : props.className;
   if (props.href !== undefined) {
     const {
       variant = "normal",
@@ -86,43 +94,49 @@ export function Button(props: ButtonProps) {
       disabled = false,
       disabledReason,
       href,
-      className,
       children,
       "aria-label": ariaLabel,
       "aria-describedby": describedBy,
       ...rest
     } = props;
     const reason = disabled ? disabledReason : undefined;
-    const look = lookOf({ variant, label, reason, className, ariaLabel, describedBy }, reasonId);
-    const control = disabled ? (
-      <span
-        role="link"
-        aria-disabled="true"
-        tabIndex={reason === undefined ? undefined : 0}
-        title={rest.title}
-        id={rest.id}
-        {...look}
-      >
-        {children}
-      </span>
-    ) : (
+    const look = lookOf(
+      { variant, label, reason, className: innerClassName, ariaLabel, describedBy },
+      reasonId,
+    );
+    const control = (
       <a
-        href={href}
-        {...(isExternalHref(href) ? { target: "_blank", rel: "noreferrer" } : {})}
-        {...rest}
+        {...(disabled
+          ? {
+              role: "link",
+              "aria-disabled": true,
+              tabIndex: reason === undefined ? undefined : 0,
+              id: rest.id,
+              title: rest.title,
+            }
+          : {
+              href,
+              ...(isExternalHref(href) ? { target: "_blank", rel: "noreferrer" } : {}),
+              ...rest,
+            })}
         {...look}
       >
         {children}
       </a>
     );
-    return withTip(control, label, reason, reasonId);
+    return wrapped(control, {
+      label,
+      reason,
+      disabledReason,
+      className: outerClassName,
+      reasonId,
+    });
   }
   const {
     variant = "normal",
     label,
     disabled = false,
     disabledReason,
-    className,
     children,
     onClick,
     "aria-label": ariaLabel,
@@ -130,14 +144,18 @@ export function Button(props: ButtonProps) {
     ...rest
   } = props;
   const reason = disabled ? disabledReason : undefined;
-  const look = lookOf({ variant, label, reason, className, ariaLabel, describedBy }, reasonId);
+  const focusable = reason !== undefined && hydrated;
+  const look = lookOf(
+    { variant, label, reason, className: innerClassName, ariaLabel, describedBy },
+    reasonId,
+  );
   const control = (
     <button
       type="button"
       {...rest}
       {...look}
-      disabled={disabled && reason === undefined}
-      aria-disabled={reason === undefined ? undefined : true}
+      disabled={disabled && !focusable}
+      aria-disabled={focusable ? true : undefined}
       onClick={(event) => {
         if (disabled) {
           event.preventDefault();
@@ -149,5 +167,5 @@ export function Button(props: ButtonProps) {
       {children}
     </button>
   );
-  return withTip(control, label, reason, reasonId);
+  return wrapped(control, { label, reason, disabledReason, className: outerClassName, reasonId });
 }
