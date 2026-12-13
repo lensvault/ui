@@ -29,7 +29,8 @@ export function placeTip(
   );
   const belowPx = anchor.bottom + gapPx;
   const fitsBelow = belowPx + tip.heightPx <= view.heightPx - windowMarginPx;
-  return { topPx: fitsBelow ? belowPx : anchor.top - gapPx - tip.heightPx, leftPx };
+  const abovePx = Math.max(windowMarginPx, anchor.top - gapPx - tip.heightPx);
+  return { topPx: fitsBelow ? belowPx : abovePx, leftPx };
 }
 
 const subscribeToNothing = () => () => undefined;

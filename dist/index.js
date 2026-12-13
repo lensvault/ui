@@ -98,8 +98,10 @@ function placeTip(anchor, tip, view) {
 	const centredLeftPx = anchor.left + anchor.width / 2 - tip.widthPx / 2;
 	const leftPx = Math.max(windowMarginPx$1, Math.min(centredLeftPx, view.widthPx - windowMarginPx$1 - tip.widthPx));
 	const belowPx = anchor.bottom + gapPx;
+	const fitsBelow = belowPx + tip.heightPx <= view.heightPx - windowMarginPx$1;
+	const abovePx = Math.max(windowMarginPx$1, anchor.top - gapPx - tip.heightPx);
 	return {
-		topPx: belowPx + tip.heightPx <= view.heightPx - windowMarginPx$1 ? belowPx : anchor.top - gapPx - tip.heightPx,
+		topPx: fitsBelow ? belowPx : abovePx,
 		leftPx
 	};
 }

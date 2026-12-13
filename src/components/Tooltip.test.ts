@@ -20,4 +20,11 @@ describe("placeTip", () => {
   it("puts the tip above its control when there's no room below", () => {
     expect(placeTip({ top: 590, bottom: 630, left: 130, width: 100 }, tip, view).topPx).toBe(554);
   });
+
+  it("keeps the tip inside the window's top margin when it fits neither below nor above", () => {
+    const tallTip = { widthPx: 200, heightPx: 300 };
+    expect(placeTip({ top: 200, bottom: 400, left: 130, width: 100 }, tallTip, view).topPx).toBe(
+      16,
+    );
+  });
 });
