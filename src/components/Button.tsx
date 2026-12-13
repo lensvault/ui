@@ -17,11 +17,9 @@ type ButtonKindProps =
   | { variant?: "primary" | "normal" | "link"; label?: undefined }
   | { variant: "icon"; label: string };
 
-interface ButtonStateProps {
-  disabled?: boolean;
-  disabledReason?: string;
-  children?: ReactNode;
-}
+type ButtonStateProps = { children?: ReactNode } & (
+  { disabled?: false; disabledReason?: string } | { disabled: true; disabledReason: string }
+);
 
 type ButtonAsButtonProps = ButtonStateProps & { href?: undefined } & Omit<
     ButtonHTMLAttributes<HTMLButtonElement>,
@@ -68,11 +66,16 @@ function withTip(
         <>
           {label !== undefined && <span aria-hidden="true">{label}</span>}
           {label !== undefined && reason !== undefined && <br />}
-          {reason !== undefined && <span id={reasonId}>{reason}</span>}
+          {reason !== undefined && <span aria-hidden="true">{reason}</span>}
         </>
       }
     >
       {control}
+      {reason !== undefined && (
+        <span id={reasonId} className={s.reason}>
+          {reason}
+        </span>
+      )}
     </Tooltip>
   );
 }
@@ -95,14 +98,7 @@ export function Button(props: ButtonProps) {
     const reason = disabled ? disabledReason : undefined;
     const look = lookOf({ variant, label, reason, className, ariaLabel, describedBy }, reasonId);
     const control = disabled ? (
-      <span
-        role="link"
-        aria-disabled="true"
-        tabIndex={reason === undefined ? undefined : 0}
-        title={rest.title}
-        id={rest.id}
-        {...look}
-      >
+      <span role="link" aria-disabled="true" tabIndex={0} title={rest.title} id={rest.id} {...look}>
         {children}
       </span>
     ) : (
@@ -136,8 +132,7 @@ export function Button(props: ButtonProps) {
       type="button"
       {...rest}
       {...look}
-      disabled={disabled && reason === undefined}
-      aria-disabled={reason === undefined ? undefined : true}
+      aria-disabled={disabled ? true : undefined}
       onClick={(event) => {
         if (disabled) {
           event.preventDefault();

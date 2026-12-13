@@ -57,3 +57,26 @@
 .icon:hover:not([aria-disabled="true"], :disabled) {
   background: var(--lv-raised);
 }
+
+.reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (scripting: none) {
+  .reason {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-left: var(--lv-gap-s);
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    color: var(--lv-ink);
+    font-size: 13px;
+  }
+}

@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Button } from "./Button.js";
 
@@ -21,7 +24,7 @@ describe("Button", () => {
   it("doesn't fire when disabled", async () => {
     const onClick = vi.fn();
     render(
-      <Button disabled onClick={onClick}>
+      <Button disabled disabledReason="Nothing to save" onClick={onClick}>
         Save
       </Button>,
     );
@@ -68,7 +71,7 @@ describe("Button", () => {
   it("makes a disabled link go nowhere", () => {
     const onClick = vi.fn();
     render(
-      <Button href="/lenses" disabled onClick={onClick}>
+      <Button href="/lenses" disabled disabledReason="Admins only" onClick={onClick}>
         Lenses
       </Button>,
     );
@@ -230,5 +233,46 @@ describe("Button", () => {
   it("keeps a class name passed in", () => {
     render(<Button className="extra">Save</Button>);
     expect(screen.getByRole("button", { name: "Save" })).toHaveClass("extra");
+  });
+
+  it("requires a reason whenever a button is disabled", () => {
+    // @ts-expect-error a disabled button must say why
+    const missing = <Button disabled>Save</Button>;
+    const missingLink = (
+      // @ts-expect-error a disabled link must say why
+      <Button href="/x" disabled>
+        Go
+      </Button>
+    );
+    expect([missing, missingLink]).toHaveLength(2);
+  });
+
+  it("puts the reason in the server HTML as hidden text that describes the button", () => {
+    const html = renderToString(
+      <Button disabled disabledReason="Sign in first">
+        Save
+      </Button>,
+    );
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    const reason = container.querySelector("[id]");
+    expect(reason).toHaveTextContent("Sign in first");
+    expect(container.querySelector("button")).toHaveAttribute("aria-describedby", reason?.id);
+    expect(reason?.className).toContain("reason");
+  });
+
+  it("puts an icon button's label in the server HTML", () => {
+    const html = renderToString(
+      <Button variant="icon" label="Close">
+        ×
+      </Button>,
+    );
+    expect(html).toContain('aria-label="Close"');
+    expect(html).toContain(">Close<");
+  });
+
+  it("shows the reason beside the button when scripting is off", () => {
+    const css = readFileSync(join(import.meta.dirname, "Button.module.css"), "utf8");
+    expect(css).toMatch(/@media \(scripting: none\)\s*\{\s*\.reason \{[^}]*position: static/);
   });
 });

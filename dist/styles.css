@@ -57,9 +57,33 @@
 .lv-Button-icon:hover:not([aria-disabled="true"], :disabled) {
   background: var(--lv-raised);
 }
+
+.lv-Button-reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (scripting: none) {
+  .lv-Button-reason {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-left: var(--lv-gap-s);
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    color: var(--lv-ink);
+    font-size: 13px;
+  }
+}
 .lv-Tooltip-wrap {
   position: relative;
   display: inline-flex;
+  align-items: center;
 }
 
 .lv-Tooltip-tip {

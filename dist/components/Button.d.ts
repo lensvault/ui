@@ -7,11 +7,15 @@ type ButtonKindProps = {
     variant: "icon";
     label: string;
 };
-interface ButtonStateProps {
-    disabled?: boolean;
-    disabledReason?: string;
+type ButtonStateProps = {
     children?: ReactNode;
-}
+} & ({
+    disabled?: false;
+    disabledReason?: string;
+} | {
+    disabled: true;
+    disabledReason: string;
+});
 type ButtonAsButtonProps = ButtonStateProps & {
     href?: undefined;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "disabled" | "children">;

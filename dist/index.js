@@ -73,7 +73,8 @@ var Button_module_default = {
 	normal: "lv-Button-normal",
 	primary: "lv-Button-primary",
 	link: "lv-Button-link",
-	icon: "lv-Button-icon"
+	icon: "lv-Button-icon",
+	reason: "lv-Button-reason"
 };
 // src/components/cx.ts
 function cx(...names) {
@@ -143,7 +144,7 @@ function lookOf({ variant, label, reason, className, ariaLabel, describedBy }, r
 }
 function withTip(control, label, reason, reasonId) {
 	if (label === void 0 && reason === void 0) return control;
-	return /* @__PURE__ */ jsx(Tooltip, {
+	return /* @__PURE__ */ jsxs(Tooltip, {
 		tip: /* @__PURE__ */ jsxs(Fragment, { children: [
 			label !== void 0 && /* @__PURE__ */ jsx("span", {
 				"aria-hidden": "true",
@@ -151,11 +152,15 @@ function withTip(control, label, reason, reasonId) {
 			}),
 			label !== void 0 && reason !== void 0 && /* @__PURE__ */ jsx("br", {}),
 			reason !== void 0 && /* @__PURE__ */ jsx("span", {
-				id: reasonId,
+				"aria-hidden": "true",
 				children: reason
 			})
 		] }),
-		children: control
+		children: [control, reason !== void 0 && /* @__PURE__ */ jsx("span", {
+			id: reasonId,
+			className: Button_module_default.reason,
+			children: reason
+		})]
 	});
 }
 function Button(props) {
@@ -174,7 +179,7 @@ function Button(props) {
 		return withTip(disabled ? /* @__PURE__ */ jsx("span", {
 			role: "link",
 			"aria-disabled": "true",
-			tabIndex: reason === void 0 ? void 0 : 0,
+			tabIndex: 0,
 			title: rest.title,
 			id: rest.id,
 			...look,
@@ -204,8 +209,7 @@ function Button(props) {
 		type: "button",
 		...rest,
 		...look,
-		disabled: disabled && reason === void 0,
-		"aria-disabled": reason === void 0 ? void 0 : true,
+		"aria-disabled": disabled ? true : void 0,
 		onClick: (event) => {
 			if (disabled) {
 				event.preventDefault();

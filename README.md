@@ -85,7 +85,7 @@ Links navigate and buttons act. `Button` comes in four kinds, and none of them i
 
 Labels are one or two words, verb first, with no articles or end punctuation ("Save", "Run once", "Add store"). A `link` button is never underlined at rest, which tells it apart from a link.
 
-A disabled button says why in `disabledReason`. With a reason it stays focusable (`aria-disabled` rather than `disabled`), ignores clicks and form submits, shows the reason as a tooltip on hover and keyboard focus, and has it as its description for screen readers. Without one it is natively disabled and skipped by Tab. Escape hides a tooltip until the pointer or focus leaves.
+A disabled button says why, and the types enforce it: `disabled` needs `disabledReason`, so `<Button disabled>` alone doesn't compile. It stays focusable (`aria-disabled` rather than `disabled`), ignores clicks and form submits, and shows the reason as a tooltip on hover and keyboard focus. The reason is also in the server-rendered HTML as visually hidden text that is the button's description for screen readers, and with scripting off (`@media (scripting: none)`) it shows beside the button, where no tooltip can. An icon button's `label` is its `aria-label`. Escape hides a tooltip until the pointer or focus leaves.
 
 `SegmentedControl` picks one of a few options, such as a filter. It is a group of radio buttons, so arrow keys move the choice and it works in a plain form without JavaScript:
 
