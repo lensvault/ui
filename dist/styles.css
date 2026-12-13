@@ -62,6 +62,8 @@
   background: none;
 }
 .lv-Card-card {
+  --table-bg: var(--lv-surface);
+
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -481,6 +483,8 @@
   letter-spacing: 0.12em;
 }
 .lv-Notice-notice {
+  --table-bg: var(--lv-raised);
+
   padding: var(--lv-gap-s) var(--lv-gap-m);
   border: 1px solid var(--lv-line);
   border-left: 3px solid var(--lv-muted);
@@ -506,6 +510,8 @@
 }
 
 .lv-Popover-panel {
+  --table-bg: var(--lv-raised);
+
   position: fixed;
   z-index: 50;
   box-sizing: border-box;
@@ -615,9 +621,51 @@
 .lv-Stack-gapL {
   gap: var(--lv-gap-l);
 }
+.lv-Table-frame {
+  position: relative;
+}
+
+.lv-Table-scroller {
+  overflow-x: auto;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .lv-Table-scroller {
+    scrollbar-color: var(--lv-muted) transparent;
+  }
+}
+
+.lv-Table-scroller::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.lv-Table-scroller::-webkit-scrollbar-thumb {
+  background: var(--lv-muted);
+  border-radius: var(--lv-radius-small);
+}
+
+.lv-Table-tall {
+  max-height: 80vh;
+  overflow-y: auto;
+  scroll-padding-top: var(--table-head-height, 0);
+}
+
+.lv-Table-frame[data-cut-end]::after {
+  position: absolute;
+  top: 0;
+  right: var(--table-scrollbar-width, 0);
+  bottom: var(--table-scrollbar-height, 0);
+  width: var(--lv-gap-l);
+  background: linear-gradient(to right, transparent, var(--table-bg, var(--lv-bg)));
+  content: "";
+  pointer-events: none;
+}
+
 .lv-Table-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
 }
 
 .lv-Table-table caption {
@@ -638,6 +686,227 @@
 .lv-Table-table td {
   padding: 6px var(--lv-gap-s);
   border-bottom: 1px solid var(--lv-line);
+}
+
+.lv-Table-tall thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--table-bg, var(--lv-bg));
+}
+
+.lv-Table-table th:first-child,
+.lv-Table-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--table-bg, var(--lv-bg));
+}
+
+.lv-Table-frame[data-cut-start] th:first-child::after,
+.lv-Table-frame[data-cut-start] td:first-child::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: var(--lv-gap-m);
+  background: linear-gradient(to right, var(--table-bg, var(--lv-bg)), transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.lv-Table-tall thead th:first-child {
+  z-index: 3;
+}
+
+.lv-Table-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--lv-gap-xs);
+  max-width: calc(0.7 * var(--table-box-width, 70vw));
+  overflow-wrap: break-word;
+}
+
+.lv-Table-caret,
+.lv-Table-caretSpace {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.lv-Table-childIndent {
+  flex: none;
+  width: calc(24px + var(--lv-gap-m));
+}
+
+.lv-Table-caret {
+  display: grid;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--lv-radius-small);
+  background: none;
+  color: var(--lv-ink);
+  cursor: pointer;
+}
+
+.lv-Table-caret svg {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.15s;
+}
+
+.lv-Table-open .lv-Table-caret svg {
+  transform: rotate(90deg);
+}
+
+.lv-Table-caret:hover {
+  background: var(--lv-raised);
+}
+
+.lv-Table-row:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+
+.lv-Table-row:focus-visible > td {
+  box-shadow:
+    inset 0 2px var(--lv-selected),
+    inset 0 -2px var(--lv-selected);
+}
+
+.lv-Table-row:focus-visible > td:first-child {
+  box-shadow:
+    inset 2px 0 var(--lv-selected),
+    inset 0 2px var(--lv-selected),
+    inset 0 -2px var(--lv-selected);
+}
+
+.lv-Table-row:focus-visible > td:last-child {
+  box-shadow:
+    inset -2px 0 var(--lv-selected),
+    inset 0 2px var(--lv-selected),
+    inset 0 -2px var(--lv-selected);
+}
+
+.lv-Table-row:focus-visible > td:only-child {
+  box-shadow: inset 0 0 0 2px var(--lv-selected);
+}
+
+.lv-Table-visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (scripting: enabled) {
+  .lv-Table-table .lv-Table-hiddenUntilExpanded {
+    display: none;
+  }
+}
+
+@media (scripting: none) {
+  .lv-Table-caret {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-Table-caret svg {
+    transition: none;
+  }
+}
+
+@media (width < 600px) {
+  .lv-Table-table,
+  .lv-Table-table tbody,
+  .lv-Table-table tr,
+  .lv-Table-table td {
+    display: block;
+  }
+
+  .lv-Table-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .lv-Table-table td {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--lv-gap-s);
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .lv-Table-table td:first-child {
+    position: static;
+    display: block;
+    background: none;
+    font-weight: 600;
+  }
+
+  .lv-Table-table td[data-label]:not(:first-child)::before {
+    color: var(--lv-muted);
+    content: attr(data-label);
+  }
+
+  .lv-Table-lead {
+    max-width: none;
+  }
+
+  .lv-Table-row {
+    margin-top: var(--lv-gap-s);
+    padding: var(--lv-gap-xs) 0;
+    border: 1px solid var(--lv-line);
+    border-radius: var(--lv-radius);
+  }
+
+  .lv-Table-open {
+    border-bottom: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  @media (scripting: none) {
+    .lv-Table-parent {
+      border-bottom: 0;
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+  }
+
+  .lv-Table-child {
+    margin: 0;
+    border-top-color: var(--lv-line);
+    border-radius: 0;
+  }
+
+  .lv-Table-child:not(.lv-Table-lastInGroup) {
+    border-bottom: 0;
+  }
+
+  .lv-Table-lastInGroup {
+    border-bottom-left-radius: var(--lv-radius);
+    border-bottom-right-radius: var(--lv-radius);
+  }
+
+  .lv-Table-row:focus-visible {
+    outline-color: var(--lv-selected);
+  }
+
+  .lv-Table-row:focus-visible > td,
+  .lv-Table-row:focus-visible > td:first-child,
+  .lv-Table-row:focus-visible > td:last-child,
+  .lv-Table-row:focus-visible > td:only-child {
+    box-shadow: none;
+  }
 }
 .lv-Tip-tip {
   text-decoration: underline dotted var(--lv-muted);

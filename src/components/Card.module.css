@@ -1,4 +1,6 @@
 .card {
+  --table-bg: var(--lv-surface);
+
   display: flex;
   flex-direction: column;
   overflow: hidden;
