@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { userEvent } from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { useEffect, useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Table, type TableColumn } from "./Table.js";
 import s from "./Table.module.css";
 
@@ -381,6 +381,21 @@ describe("Table with expandable rows", () => {
     expect(rowStores()).toEqual(["Camera House", "JB"]);
     expect(bodyRows()[0]).toHaveFocus();
     expect(bodyRows()[0]).toHaveAttribute("tabindex", "0");
+  });
+
+  it("limits the sticky first column to 70% of the box by publishing the box width", () => {
+    const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+    try {
+      const { container } = render(
+        <Table items={lenses} rowKey={(lens) => lens.id} columns={columns} caption="Lenses" />,
+      );
+      const frame = [...container.querySelectorAll<HTMLElement>("div")].find((element) =>
+        element.style.getPropertyValue("--table-box-width"),
+      );
+      expect(frame?.style.getPropertyValue("--table-box-width")).toBe("300px");
+    } finally {
+      clientWidth.mockRestore();
+    }
   });
 
   it("shows every row expanded without JavaScript, as a plain table", () => {

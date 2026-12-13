@@ -93,6 +93,7 @@ function useScroller() {
         scroller;
       frame.toggleAttribute("data-cut-start", scrollLeft > 0);
       frame.toggleAttribute("data-cut-end", scrollLeft + clientWidth < scrollWidth - 1);
+      frame.style.setProperty("--table-box-width", px(clientWidth));
       frame.style.setProperty("--table-scrollbar-width", px(offsetWidth - clientWidth));
       frame.style.setProperty("--table-scrollbar-height", px(offsetHeight - clientHeight));
       frame.style.setProperty("--table-head-height", px(head?.offsetHeight ?? 0));
