@@ -1,6 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
+import { useEffect, useState } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { Table, type TableColumn } from "./Table.js";
+import s from "./Table.module.css";
 
 interface Lens {
   id: string;
@@ -40,8 +44,368 @@ describe("Table", () => {
     ]);
   });
 
+  it("describes an expandable row by how many rows it shows when the site gives no label", () => {
+    render(
+      <Table
+        items={lenses}
+        rowKey={(lens) => lens.id}
+        columns={columns}
+        childItems={(lens) => (lens.id === "a" ? [{ ...lens, id: "a2" }] : [])}
+      />,
+    );
+    expect(screen.getAllByRole("row")[1]).toHaveAccessibleDescription("1 more row");
+  });
+
+  it("stays a plain table without child rows", () => {
+    render(<Table items={lenses} rowKey={(lens) => lens.id} columns={columns} caption="Lenses" />);
+    expect(screen.queryByRole("treegrid")).not.toBeInTheDocument();
+    const row = screen.getAllByRole("row")[1];
+    expect(row).not.toHaveAttribute("aria-level");
+    expect(row).not.toHaveAttribute("aria-expanded");
+  });
+
   it("shows just the headers when there are no items", () => {
     render(<Table items={[]} rowKey={(lens: Lens) => lens.id} columns={columns} />);
     expect(screen.getAllByRole("row")).toHaveLength(1);
+  });
+
+  it("labels each cell with its column for the stacked phone layout", () => {
+    render(<Table items={lenses} rowKey={(lens) => lens.id} columns={columns} />);
+    const cells = within(screen.getAllByRole("row")[1] ?? document.body).getAllByRole("cell");
+    expect(cells[1]).toHaveAttribute("data-label", "Focal length");
+  });
+
+  it("leaves every key to the page in a plain table", () => {
+    render(<Table items={lenses} rowKey={(lens) => lens.id} columns={columns} />);
+    const row = screen.getAllByRole("row")[1] ?? document.body;
+    for (const key of ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "End"]) {
+      expect(fireEvent.keyDown(row, { key })).toBe(true);
+    }
+  });
+
+  it("leaves a plain table's rows and links in the tab order as they are", () => {
+    const linkColumns: TableColumn<Lens>[] = [
+      { id: "name", header: "Name", cell: (lens) => <a href={`/${lens.id}`}>{lens.name}</a> },
+    ];
+    render(<Table items={lenses} rowKey={(lens) => lens.id} columns={linkColumns} />);
+    expect(screen.getByRole("link", { name: "Tele" })).not.toHaveAttribute("tabindex");
+    for (const row of screen.getAllByRole("row")) expect(row).not.toHaveAttribute("tabindex");
+  });
+
+  it("keeps the header in view past 30 rows only", () => {
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: String(index),
+        name: `Lens ${String(index)}`,
+        focalLengthMm: index,
+      }));
+    const { container, rerender } = render(
+      <Table items={many(30)} rowKey={(lens) => lens.id} columns={columns} className="site" />,
+    );
+    const scroller = () => container.querySelector(".site > div");
+    expect(scroller()).not.toHaveClass(s.tall ?? "");
+    rerender(
+      <Table items={many(31)} rowKey={(lens) => lens.id} columns={columns} className="site" />,
+    );
+    expect(scroller()).toHaveClass(s.tall ?? "");
+  });
+
+  it("counts only the rows shown when deciding to keep the header in view", () => {
+    const parents = Array.from({ length: 20 }, (_, index) => ({
+      id: String(index),
+      name: `Lens ${String(index)}`,
+      focalLengthMm: index,
+    }));
+    const table = (
+      <Table
+        items={parents}
+        rowKey={(lens) => lens.id}
+        columns={columns}
+        className="site"
+        childItems={(lens) => [{ ...lens, id: `${lens.id}-kit` }]}
+      />
+    );
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(table);
+    expect(container.querySelector(".site > div")).not.toHaveClass(s.tall ?? "");
+    render(table);
+    expect(document.querySelector(".site > div")).not.toHaveClass(s.tall ?? "");
+  });
+});
+
+interface Offer {
+  id: string;
+  store: string;
+  priceAud: number;
+  others?: Offer[];
+}
+
+const offers: Offer[] = [
+  {
+    id: "camera-house",
+    store: "Camera House",
+    priceAud: 1299,
+    others: [
+      { id: "camera-house-kit", store: "Camera House kit", priceAud: 1399 },
+      { id: "camera-house-used", store: "Camera House used", priceAud: 999 },
+    ],
+  },
+  { id: "jb", store: "JB", priceAud: 1349 },
+];
+
+const offerColumns: TableColumn<Offer>[] = [
+  { id: "store", header: "Store", cell: (offer) => <a href={`/${offer.id}`}>{offer.store}</a> },
+  { id: "price", header: "Price", cell: (offer) => `$${String(offer.priceAud)}` },
+];
+
+const offerTable = (
+  <Table
+    items={offers}
+    rowKey={(offer) => offer.id}
+    columns={offerColumns}
+    caption="Offers"
+    childItems={(offer) => offer.others ?? []}
+    expandLabel={(offer, others) => `Show ${String(others.length)} more offers from ${offer.store}`}
+  />
+);
+
+const bodyRows = () => screen.getAllByRole("row").slice(1);
+const rowStores = () => bodyRows().map((row) => within(row).getAllByRole("link")[0]?.textContent);
+
+describe("Table with expandable rows", () => {
+  it("starts collapsed and shows a parent's children under it when its caret is pressed", async () => {
+    const user = userEvent.setup();
+    const { container } = render(offerTable);
+    expect(rowStores()).toEqual(["Camera House", "JB"]);
+    const caret = container.querySelector(`.${s.caret ?? ""}`) ?? document.body;
+    expect(bodyRows()[0]).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(caret);
+    expect(bodyRows()[0]).toHaveAttribute("aria-expanded", "true");
+    expect(rowStores()).toEqual(["Camera House", "Camera House kit", "Camera House used", "JB"]);
+    expect(screen.getByRole("status")).toHaveTextContent("2 rows shown");
+
+    await user.click(caret);
+    expect(rowStores()).toEqual(["Camera House", "JB"]);
+    expect(screen.getByRole("status")).toHaveTextContent("2 rows hidden");
+  });
+
+  it("is one tab stop, with the active row's links after it", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        {offerTable}
+        <button type="button">After</button>
+      </>,
+    );
+    await user.tab();
+    expect(bodyRows()[0]).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Camera House" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "After" })).toHaveFocus();
+  });
+
+  it("moves between rows with the arrow keys and expands with right and left", async () => {
+    const user = userEvent.setup();
+    render(offerTable);
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+    expect(rowStores()).toHaveLength(4);
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(bodyRows()[2]).toHaveFocus();
+    expect(bodyRows()[2]).toHaveAttribute("tabindex", "0");
+    expect(bodyRows()[0]).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByRole("link", { name: "Camera House" })).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByRole("link", { name: "Camera House used" })).not.toHaveAttribute("tabindex");
+
+    await user.keyboard("{ArrowLeft}");
+    expect(bodyRows()[0]).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(rowStores()).toEqual(["Camera House", "JB"]);
+    await user.keyboard("{End}");
+    expect(bodyRows()[1]).toHaveFocus();
+    await user.keyboard("{Home}{Enter}");
+    expect(rowStores()).toHaveLength(4);
+  });
+
+  it("is a treegrid whose focusable rows carry their level, place and expanded state", async () => {
+    const user = userEvent.setup();
+    render(offerTable);
+    const grid = screen.getByRole("treegrid", { name: "Offers" });
+    expect(grid).toHaveAccessibleDescription(/Right arrow expands a row/);
+    const [parent, single] = bodyRows();
+    expect(parent).toHaveAttribute("aria-level", "1");
+    expect(parent).toHaveAttribute("aria-posinset", "1");
+    expect(parent).toHaveAttribute("aria-setsize", "2");
+    expect(parent).toHaveAttribute("aria-expanded", "false");
+    expect(parent).toHaveAccessibleDescription("Show 2 more offers from Camera House");
+    expect(single).not.toHaveAttribute("aria-expanded");
+
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+    expect(parent).toHaveAttribute("aria-expanded", "true");
+    const child = bodyRows()[2];
+    expect(child).toHaveAttribute("aria-level", "2");
+    expect(child).toHaveAttribute("aria-posinset", "2");
+    expect(child).toHaveAttribute("aria-setsize", "2");
+  });
+
+  it("prevents the left and right arrows only when they act, so they can scroll otherwise", async () => {
+    const user = userEvent.setup();
+    render(offerTable);
+    const [parent, single] = bodyRows();
+    if (!parent || !single) throw new Error("rows missing");
+    expect(fireEvent.keyDown(single, { key: "ArrowRight" })).toBe(true);
+    expect(fireEvent.keyDown(single, { key: "ArrowLeft" })).toBe(true);
+    expect(fireEvent.keyDown(single, { key: " " })).toBe(true);
+    expect(fireEvent.keyDown(parent, { key: "ArrowLeft" })).toBe(true);
+    act(() => {
+      parent.focus();
+    });
+    expect(fireEvent.keyDown(parent, { key: "ArrowRight" })).toBe(false);
+    expect(fireEvent.keyDown(parent, { key: "ArrowRight" })).toBe(true);
+    const child = bodyRows()[1];
+    if (!child) throw new Error("child row missing");
+    expect(fireEvent.keyDown(child, { key: "ArrowLeft" })).toBe(false);
+    expect(parent).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(rowStores()).toEqual(["Camera House", "JB"]);
+  });
+
+  it("takes every kind of control in other rows out of the tab order, even ones added later", async () => {
+    function LateButton() {
+      const [shown, setShown] = useState(false);
+      useEffect(() => {
+        const timer = setTimeout(() => {
+          setShown(true);
+        }, 0);
+        return () => {
+          clearTimeout(timer);
+        };
+      }, []);
+      return shown ? <button type="button">Late</button> : null;
+    }
+    const controlColumns: TableColumn<Offer>[] = [
+      { id: "store", header: "Store", cell: (offer) => offer.store },
+      {
+        id: "controls",
+        header: "Controls",
+        cell: (offer) => (
+          <>
+            <details>
+              <summary>More about {offer.store}</summary>
+            </details>
+            <span contentEditable suppressContentEditableWarning>
+              Note
+            </span>
+            <LateButton />
+          </>
+        ),
+      },
+    ];
+    render(
+      <Table
+        items={offers}
+        rowKey={(offer) => offer.id}
+        columns={controlColumns}
+        childItems={(offer) => offer.others ?? []}
+      />,
+    );
+    const otherRow = bodyRows()[1] ?? document.body;
+    await waitFor(() => {
+      expect(within(otherRow).getByRole("button", { name: "Late" })).toHaveAttribute(
+        "tabindex",
+        "-1",
+      );
+    });
+    expect(otherRow.querySelector("summary")).toHaveAttribute("tabindex", "-1");
+    expect(otherRow.querySelector("[contenteditable]")).toHaveAttribute("tabindex", "-1");
+    const activeRow = bodyRows()[0] ?? document.body;
+    expect(within(activeRow).getByRole("button", { name: "Late" })).not.toHaveAttribute("tabindex");
+    expect(activeRow.querySelector("summary")).not.toHaveAttribute("tabindex");
+  });
+
+  it("names the row in what it announces, so expanding a second row is heard", async () => {
+    const user = userEvent.setup();
+    const pairs: Offer[] = [
+      {
+        id: "a",
+        store: "Alpha",
+        priceAud: 1,
+        others: [{ id: "a1", store: "Alpha kit", priceAud: 2 }],
+      },
+      {
+        id: "b",
+        store: "Beta",
+        priceAud: 3,
+        others: [{ id: "b1", store: "Beta kit", priceAud: 4 }],
+      },
+    ];
+    render(
+      <Table
+        items={pairs}
+        rowKey={(offer) => offer.id}
+        columns={offerColumns}
+        childItems={(offer) => offer.others ?? []}
+      />,
+    );
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("status")).toHaveTextContent("Alpha: 1 row shown");
+    await user.keyboard("{End}{ArrowRight}");
+    expect(screen.getByRole("status")).toHaveTextContent("Beta: 1 row shown");
+  });
+
+  it("keeps a page's own tabindex change in another row and restores it when the row is active", async () => {
+    const user = userEvent.setup();
+    render(offerTable);
+    const link = screen.getByRole("link", { name: "JB" });
+    expect(link).toHaveAttribute("tabindex", "-1");
+    link.setAttribute("tabindex", "2");
+    await waitFor(() => {
+      expect(link).toHaveAttribute("tabindex", "-1");
+    });
+    await user.tab();
+    await user.keyboard("{End}");
+    expect(link).toHaveAttribute("tabindex", "2");
+  });
+
+  it("moves focus to the parent when a focused child row is collapsed", async () => {
+    const user = userEvent.setup();
+    const { container } = render(offerTable);
+    await user.tab();
+    await user.keyboard("{ArrowRight}{ArrowDown}");
+    expect(bodyRows()[1]).toHaveFocus();
+    fireEvent.click(container.querySelector(`.${s.caret ?? ""}`) ?? document.body);
+    expect(rowStores()).toEqual(["Camera House", "JB"]);
+    expect(bodyRows()[0]).toHaveFocus();
+    expect(bodyRows()[0]).toHaveAttribute("tabindex", "0");
+  });
+
+  it("limits the sticky first column to 70% of the box by publishing the box width", () => {
+    const clientWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(300);
+    try {
+      const { container } = render(
+        <Table items={lenses} rowKey={(lens) => lens.id} columns={columns} caption="Lenses" />,
+      );
+      const frame = [...container.querySelectorAll<HTMLElement>("div")].find((element) =>
+        element.style.getPropertyValue("--table-box-width"),
+      );
+      expect(frame?.style.getPropertyValue("--table-box-width")).toBe("300px");
+    } finally {
+      clientWidth.mockRestore();
+    }
+  });
+
+  it("shows every row expanded without JavaScript, as a plain table", () => {
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(offerTable);
+    const stores = [...container.querySelectorAll("tbody tr")].map(
+      (row) => row.querySelector("a")?.textContent,
+    );
+    expect(stores).toEqual(["Camera House", "Camera House kit", "Camera House used", "JB"]);
+    expect(container.querySelector("table[role], tr[aria-level]")).toBeNull();
+    expect(container.querySelector("tr[tabindex]")).toBeNull();
   });
 });

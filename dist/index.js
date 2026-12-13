@@ -106,7 +106,7 @@ function placeTip(anchor, tip, view) {
 	};
 }
 var subscribeToNothing = () => () => void 0;
-function useHydrated() {
+function useHydrated$1() {
 	return useSyncExternalStore(subscribeToNothing, () => true, () => false);
 }
 var useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -117,7 +117,7 @@ function Tooltip({ label, reason, children }) {
 	const [focused, setFocused] = useState(false);
 	const [tapped, setTapped] = useState(false);
 	const [dismissed, setDismissed] = useState(false);
-	const hydrated = useHydrated();
+	const hydrated = useHydrated$1();
 	const wrapRef = useRef(null);
 	const tipRef = useRef(null);
 	const hasTip = label !== void 0 || reason !== void 0;
@@ -242,7 +242,7 @@ function wrapped(control, { label, reason, reasonId }) {
 }
 function Button(props) {
 	const reasonId = useId();
-	const hydrated = useHydrated();
+	const hydrated = useHydrated$1();
 	checkReason(props.disabledReason);
 	if (props.href !== void 0) {
 		const { variant = "normal", label, disabled = false, disabledReason, href, children, className, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
@@ -1189,18 +1189,306 @@ function Stack({ gap = "m", row = false, className, style, children }) {
 		children
 	});
 }
-var Table_module_default = { table: "lv-Table-table" };
+var Table_module_default = {
+	frame: "lv-Table-frame",
+	scroller: "lv-Table-scroller",
+	tall: "lv-Table-tall",
+	table: "lv-Table-table",
+	lead: "lv-Table-lead",
+	caret: "lv-Table-caret",
+	caretSpace: "lv-Table-caretSpace",
+	childIndent: "lv-Table-childIndent",
+	open: "lv-Table-open",
+	row: "lv-Table-row",
+	visuallyHidden: "lv-Table-visuallyHidden",
+	hiddenUntilExpanded: "lv-Table-hiddenUntilExpanded",
+	parent: "lv-Table-parent",
+	child: "lv-Table-child",
+	lastInGroup: "lv-Table-lastInGroup"
+};
 // src/components/Table.tsx
-function Table({ items, rowKey, columns, caption, className }) {
-	return /* @__PURE__ */ jsxs("table", {
-		className: cx(text_module_default.text, Table_module_default.table, className),
+var stickyHeaderRows = 30;
+var tabbable = [
+	"a[href]",
+	"area[href]",
+	"button",
+	"input:not([type=\"hidden\"])",
+	"select",
+	"textarea",
+	"iframe",
+	"summary",
+	"audio[controls]",
+	"video[controls]",
+	"[contenteditable]:not([contenteditable=\"false\"])",
+	"[tabindex]"
+].join(", ");
+var originalTabIndex = "data-table-tabindex";
+var noSubscription = () => () => void 0;
+var useHydrated = () => useSyncExternalStore(noSubscription, () => true, () => false);
+var countRows = (count) => count === 1 ? "1 row" : `${String(count)} rows`;
+var defaultExpandLabel = (_item, children) => countRows(children.length).replace(" ", " more ");
+var cardLabel = (column) => column.label ?? (typeof column.header === "string" ? column.header : void 0);
+var caretIcon = /* @__PURE__ */ jsx("svg", {
+	viewBox: "0 0 14 14",
+	"aria-hidden": "true",
+	children: /* @__PURE__ */ jsx("path", {
+		d: "M5 1.5 10.5 7 5 12.5",
+		fill: "none",
+		stroke: "currentColor",
+		strokeWidth: "1.8"
+	})
+});
+var px = (size) => `${String(size)}px`;
+function useScroller() {
+	const frameRef = useRef(null);
+	const scrollerRef = useRef(null);
+	useEffect(() => {
+		const frame = frameRef.current;
+		const scroller = scrollerRef.current;
+		if (!frame || !scroller) return;
+		const head = scroller.querySelector("thead");
+		const update = () => {
+			const { scrollLeft, clientWidth, scrollWidth, clientHeight, offsetWidth, offsetHeight } = scroller;
+			frame.toggleAttribute("data-cut-start", scrollLeft > 0);
+			frame.toggleAttribute("data-cut-end", scrollLeft + clientWidth < scrollWidth - 1);
+			frame.style.setProperty("--table-box-width", px(clientWidth));
+			frame.style.setProperty("--table-scrollbar-width", px(offsetWidth - clientWidth));
+			frame.style.setProperty("--table-scrollbar-height", px(offsetHeight - clientHeight));
+			frame.style.setProperty("--table-head-height", px(head?.offsetHeight ?? 0));
+		};
+		update();
+		scroller.addEventListener("scroll", update, { passive: true });
+		const observer = new ResizeObserver(update);
+		observer.observe(scroller);
+		if (scroller.firstElementChild) observer.observe(scroller.firstElementChild);
+		if (head) observer.observe(head);
+		return () => {
+			scroller.removeEventListener("scroll", update);
+			observer.disconnect();
+		};
+	}, []);
+	return {
+		frameRef,
+		scrollerRef
+	};
+}
+function keepOneTabStop(body, isActive) {
+	for (const row of body.rows) {
+		const active = isActive(row.dataset.rowKey);
+		for (const control of row.querySelectorAll(tabbable)) {
+			const saved = control.getAttribute(originalTabIndex);
+			if (active && saved !== null) {
+				if (saved === "") control.removeAttribute("tabindex");
+				else control.setAttribute("tabindex", saved);
+				control.removeAttribute(originalTabIndex);
+			} else if (!active && saved === null) {
+				control.setAttribute(originalTabIndex, control.getAttribute("tabindex") ?? "");
+				control.tabIndex = -1;
+			}
+		}
+	}
+}
+function Table({ items, rowKey, columns, caption, className, childItems, expandLabel = defaultExpandLabel }) {
+	const hydrated = useHydrated();
+	const [expanded, setExpanded] = useState(() => /* @__PURE__ */ new Set());
+	const [chosenKey, setChosenKey] = useState();
+	const [announcement, setAnnouncement] = useState("");
+	const bodyRef = useRef(null);
+	const { frameRef, scrollerRef } = useScroller();
+	const id = useId();
+	const hintId = `${id}-hint`;
+	const expandLabelId = (positionInSet) => `${id}-expand-${String(positionInSet)}`;
+	const rows = [];
+	items.forEach((item, itemIndex) => {
+		const key = rowKey(item);
+		const children = childItems?.(item) ?? [];
+		rows.push({
+			item,
+			key,
+			positionInSet: itemIndex + 1,
+			setSize: items.length,
+			children,
+			lastInGroup: false,
+			hiddenUntilExpanded: false
+		});
+		const open = expanded.has(key);
+		if (hydrated && !open) return;
+		children.forEach((child, index) => {
+			rows.push({
+				item: child,
+				key: rowKey(child),
+				parentKey: key,
+				positionInSet: index + 1,
+				setSize: children.length,
+				children: [],
+				lastInGroup: index === children.length - 1,
+				hiddenUntilExpanded: !open
+			});
+		});
+	});
+	const expandable = rows.some((row) => row.children.length > 0);
+	const tree = expandable && hydrated;
+	const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
+	const activeKey = rows.some((row) => row.key === chosenKey) ? chosenKey : rows[0]?.key;
+	useEffect(() => {
+		const body = bodyRef.current;
+		if (!body) return;
+		if (!tree) {
+			keepOneTabStop(body, () => true);
+			return;
+		}
+		const apply = () => {
+			keepOneTabStop(body, (key) => key === activeKey);
+		};
+		apply();
+		const observer = new MutationObserver((records) => {
+			for (const { attributeName, target } of records) if (attributeName === "tabindex" && target instanceof Element) target.removeAttribute(originalTabIndex);
+			apply();
+			observer.takeRecords();
+		});
+		observer.observe(body, {
+			childList: true,
+			subtree: true,
+			attributeFilter: [
+				"href",
+				"contenteditable",
+				"controls",
+				"type",
+				"tabindex"
+			]
+		});
+		return () => {
+			observer.disconnect();
+		};
+	}, [
+		activeKey,
+		visibleRows,
+		tree
+	]);
+	const focusRow = (index) => {
+		const target = rows[index];
+		if (!target) return;
+		setChosenKey(target.key);
+		bodyRef.current?.rows[index]?.focus();
+	};
+	const toggle = (row, index) => {
+		const open = !expanded.has(row.key);
+		const next = new Set(expanded);
+		if (open) next.add(row.key);
+		else next.delete(row.key);
+		const rowElement = bodyRef.current?.rows[index];
+		const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
+		if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
+		setExpanded(next);
+		const name = rowElement?.cells[0]?.textContent.trim() ?? "";
+		setAnnouncement(`${name}: ${countRows(row.children.length)} ${open ? "shown" : "hidden"}`);
+	};
+	const keyAction = (key, row, index) => {
+		const open = expanded.has(row.key);
+		const parentIndex = rows.findIndex((each) => each.key === row.parentKey);
+		const moveTo = (target) => target >= 0 && target < rows.length && target !== index ? () => {
+			focusRow(target);
+		} : void 0;
+		const toggleOwn = row.children.length > 0 ? () => {
+			toggle(row, index);
+		} : void 0;
+		switch (key) {
+			case "ArrowDown": return moveTo(index + 1);
+			case "ArrowUp": return moveTo(index - 1);
+			case "Home": return moveTo(0);
+			case "End": return moveTo(rows.length - 1);
+			case "ArrowRight": return open ? void 0 : toggleOwn;
+			case "ArrowLeft": return open ? toggleOwn : moveTo(parentIndex);
+			case "Enter":
+			case " ": return toggleOwn;
+			default: return;
+		}
+	};
+	const onKeyDown = (event, row, index) => {
+		if (!tree || event.target !== event.currentTarget) return;
+		const action = keyAction(event.key, row, index);
+		if (!action) return;
+		event.preventDefault();
+		action();
+	};
+	const leadSpacer = (row, index) => {
+		if (row.parentKey !== void 0) return /* @__PURE__ */ jsx("span", { className: Table_module_default.childIndent });
+		if (row.children.length === 0) return expandable && /* @__PURE__ */ jsx("span", { className: Table_module_default.caretSpace });
+		return /* @__PURE__ */ jsx("span", {
+			className: Table_module_default.caret,
+			"aria-hidden": "true",
+			title: expandLabel(row.item, row.children),
+			onClick: () => {
+				setChosenKey(row.key);
+				toggle(row, index);
+			},
+			children: caretIcon
+		});
+	};
+	return /* @__PURE__ */ jsxs("div", {
+		ref: frameRef,
+		className: cx(Table_module_default.frame, className),
 		children: [
-			hasContent(caption) && /* @__PURE__ */ jsx("caption", { children: caption }),
-			/* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsx("tr", { children: columns.map((column) => /* @__PURE__ */ jsx("th", {
-				scope: "col",
-				children: column.header
-			}, column.id)) }) }),
-			/* @__PURE__ */ jsx("tbody", { children: items.map((item) => /* @__PURE__ */ jsx("tr", { children: columns.map((column) => /* @__PURE__ */ jsx("td", { children: column.cell(item) }, column.id)) }, rowKey(item))) })
+			/* @__PURE__ */ jsx("div", {
+				ref: scrollerRef,
+				className: cx(Table_module_default.scroller, visibleRows > stickyHeaderRows && Table_module_default.tall),
+				children: /* @__PURE__ */ jsxs("table", {
+					className: cx(text_module_default.text, Table_module_default.table),
+					role: tree ? "treegrid" : void 0,
+					"aria-describedby": tree ? hintId : void 0,
+					children: [
+						hasContent(caption) && /* @__PURE__ */ jsx("caption", { children: caption }),
+						/* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsx("tr", { children: columns.map((column, columnIndex) => /* @__PURE__ */ jsx("th", {
+							scope: "col",
+							children: columnIndex === 0 ? /* @__PURE__ */ jsxs("div", {
+								className: Table_module_default.lead,
+								children: [expandable && /* @__PURE__ */ jsx("span", { className: Table_module_default.caretSpace }), /* @__PURE__ */ jsx("div", { children: column.header })]
+							}) : column.header
+						}, column.id)) }) }),
+						/* @__PURE__ */ jsx("tbody", {
+							ref: bodyRef,
+							children: rows.map((row, index) => /* @__PURE__ */ jsx("tr", {
+								"data-row-key": row.key,
+								tabIndex: tree ? row.key === activeKey ? 0 : -1 : void 0,
+								"aria-level": tree ? row.parentKey === void 0 ? 1 : 2 : void 0,
+								"aria-setsize": tree ? row.setSize : void 0,
+								"aria-posinset": tree ? row.positionInSet : void 0,
+								"aria-expanded": tree && row.children.length > 0 ? expanded.has(row.key) : void 0,
+								"aria-describedby": tree && row.children.length > 0 ? expandLabelId(row.positionInSet) : void 0,
+								className: cx(Table_module_default.row, row.children.length > 0 && Table_module_default.parent, row.parentKey !== void 0 && Table_module_default.child, row.lastInGroup && Table_module_default.lastInGroup, expanded.has(row.key) && Table_module_default.open, row.hiddenUntilExpanded && Table_module_default.hiddenUntilExpanded),
+								onFocus: () => {
+									setChosenKey(row.key);
+								},
+								onKeyDown: (event) => {
+									onKeyDown(event, row, index);
+								},
+								children: columns.map((column, columnIndex) => /* @__PURE__ */ jsx("td", {
+									"data-label": cardLabel(column),
+									children: columnIndex === 0 ? /* @__PURE__ */ jsxs("div", {
+										className: Table_module_default.lead,
+										children: [leadSpacer(row, index), /* @__PURE__ */ jsx("div", { children: column.cell(row.item) })]
+									}) : /* @__PURE__ */ jsx("div", { children: column.cell(row.item) })
+								}, column.id))
+							}, row.key))
+						})
+					]
+				})
+			}),
+			expandable && /* @__PURE__ */ jsx("div", {
+				className: Table_module_default.visuallyHidden,
+				role: "status",
+				children: announcement
+			}),
+			tree && /* @__PURE__ */ jsxs("div", {
+				hidden: true,
+				children: [/* @__PURE__ */ jsx("span", {
+					id: hintId,
+					children: "Up and down arrows move between rows. Right arrow expands a row, left arrow collapses it."
+				}), rows.map((row) => row.children.length > 0 && /* @__PURE__ */ jsx("span", {
+					id: expandLabelId(row.positionInSet),
+					children: expandLabel(row.item, row.children)
+				}, row.key))]
+			})
 		]
 	});
 }
