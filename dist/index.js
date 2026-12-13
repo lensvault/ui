@@ -113,12 +113,13 @@ var isFocusVisible = (element) => !CSS.supports("selector(:focus-visible)") || e
 function Tooltip({ label, reason, children }) {
 	const [hovered, setHovered] = useState(false);
 	const [focused, setFocused] = useState(false);
+	const [tapped, setTapped] = useState(false);
 	const [dismissed, setDismissed] = useState(false);
 	const hydrated = useHydrated();
 	const wrapRef = useRef(null);
 	const tipRef = useRef(null);
 	const hasTip = label !== void 0 || reason !== void 0;
-	const shown = hasTip && (hovered || focused) && !dismissed;
+	const shown = hasTip && (hovered || focused || tapped && reason !== void 0) && !dismissed;
 	useEffect(() => {
 		if (!shown) return;
 		const dismissOnEscape = (event) => {
@@ -132,6 +133,17 @@ function Tooltip({ label, reason, children }) {
 			document.removeEventListener("keydown", dismissOnEscape, true);
 		};
 	}, [shown]);
+	useEffect(() => {
+		if (!tapped) return;
+		const dismissOnOutsideTap = (event) => {
+			if (event.target instanceof Node && wrapRef.current?.contains(event.target)) return;
+			setTapped(false);
+		};
+		document.addEventListener("pointerdown", dismissOnOutsideTap, true);
+		return () => {
+			document.removeEventListener("pointerdown", dismissOnOutsideTap, true);
+		};
+	}, [tapped]);
 	useClientLayoutEffect(() => {
 		const control = wrapRef.current?.firstElementChild;
 		const tip = tipRef.current;
@@ -164,6 +176,12 @@ function Tooltip({ label, reason, children }) {
 		onPointerEnter: (event) => {
 			if (event.pointerType === "mouse") setHovered(true);
 		},
+		onPointerDown: (event) => {
+			if (reason !== void 0 && event.pointerType !== "mouse") {
+				setTapped(true);
+				setDismissed(false);
+			}
+		},
 		onPointerLeave: () => {
 			setHovered(false);
 			setDismissed(false);
@@ -173,6 +191,7 @@ function Tooltip({ label, reason, children }) {
 		},
 		onBlur: () => {
 			setFocused(false);
+			setTapped(false);
 			setDismissed(false);
 		},
 		children: [children, hasTip && /* @__PURE__ */ jsxs("span", {

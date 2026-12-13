@@ -60,12 +60,13 @@ export function Tooltip({
 }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [tapped, setTapped] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const hydrated = useHydrated();
   const wrapRef = useRef<HTMLSpanElement>(null);
   const tipRef = useRef<HTMLSpanElement>(null);
   const hasTip = label !== undefined || reason !== undefined;
-  const shown = hasTip && (hovered || focused) && !dismissed;
+  const shown = hasTip && (hovered || focused || (tapped && reason !== undefined)) && !dismissed;
 
   useEffect(() => {
     if (!shown) return;
@@ -80,6 +81,18 @@ export function Tooltip({
       document.removeEventListener("keydown", dismissOnEscape, true);
     };
   }, [shown]);
+
+  useEffect(() => {
+    if (!tapped) return;
+    const dismissOnOutsideTap = (event: PointerEvent) => {
+      if (event.target instanceof Node && wrapRef.current?.contains(event.target)) return;
+      setTapped(false);
+    };
+    document.addEventListener("pointerdown", dismissOnOutsideTap, true);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOnOutsideTap, true);
+    };
+  }, [tapped]);
 
   useClientLayoutEffect(() => {
     const control = wrapRef.current?.firstElementChild;
@@ -107,12 +120,18 @@ export function Tooltip({
   }, [shown]);
 
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- only watches hover and focus around the control inside, so the tip stays while the pointer is over it
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- only watches hover, taps and focus around the control inside, so the tip stays while the pointer is over it
     <span
       ref={wrapRef}
       className={s.wrap}
       onPointerEnter={(event) => {
         if (event.pointerType === "mouse") setHovered(true);
+      }}
+      onPointerDown={(event) => {
+        if (reason !== undefined && event.pointerType !== "mouse") {
+          setTapped(true);
+          setDismissed(false);
+        }
       }}
       onPointerLeave={() => {
         setHovered(false);
@@ -123,6 +142,7 @@ export function Tooltip({
       }}
       onBlur={() => {
         setFocused(false);
+        setTapped(false);
         setDismissed(false);
       }}
     >

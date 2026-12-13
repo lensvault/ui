@@ -401,6 +401,48 @@ describe("Button", () => {
     expect(tip).toBeVisible();
   });
 
+  it.each(["touch", "pen"])(
+    "shows a disabled button's reason on a %s tap until an outside tap, blur or Escape",
+    async (pointerType) => {
+      render(
+        <>
+          <Button disabled disabledReason="Sign in first">
+            Save
+          </Button>
+          <p>Elsewhere</p>
+        </>,
+      );
+      const button = screen.getByRole("button", { name: "Save" });
+      const tip = screen.getByText("Sign in first", { selector: "[aria-hidden]" });
+      const tap = () => {
+        fireEvent.pointerDown(button, { pointerType });
+      };
+      tap();
+      expect(tip).toBeVisible();
+      fireEvent.pointerDown(screen.getByText("Elsewhere"), { pointerType });
+      expect(tip).not.toBeVisible();
+      tap();
+      act(() => {
+        button.focus();
+        button.blur();
+      });
+      expect(tip).not.toBeVisible();
+      tap();
+      await userEvent.keyboard("{Escape}");
+      expect(tip).not.toBeVisible();
+    },
+  );
+
+  it("doesn't show an enabled button's tooltip on a tap", () => {
+    render(
+      <Button variant="icon" label="Close">
+        ×
+      </Button>,
+    );
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Close" }), { pointerType: "touch" });
+    expect(screen.getByText("Close")).not.toBeVisible();
+  });
+
   it("shows the tooltip on any focus where :focus-visible isn't supported", async () => {
     const supports = vi.spyOn(CSS, "supports").mockReturnValue(false);
     render(
