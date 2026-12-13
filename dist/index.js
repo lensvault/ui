@@ -73,7 +73,8 @@ var Button_module_default = {
 	normal: "lv-Button-normal",
 	primary: "lv-Button-primary",
 	link: "lv-Button-link",
-	icon: "lv-Button-icon"
+	icon: "lv-Button-icon",
+	reason: "lv-Button-reason"
 };
 // src/components/cx.ts
 function cx(...names) {
@@ -88,8 +89,7 @@ var Tooltip_module_default = {
 	wrap: "lv-Tooltip-wrap",
 	tip: "lv-Tooltip-tip",
 	label: "lv-Tooltip-label",
-	shown: "lv-Tooltip-shown",
-	withReason: "lv-Tooltip-withReason"
+	shown: "lv-Tooltip-shown"
 };
 // src/components/Tooltip.tsx
 var windowMarginPx$1 = 16;
@@ -110,7 +110,7 @@ function useHydrated() {
 var useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 var canUsePopover = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
 var isFocusVisible = (element) => !CSS.supports("selector(:focus-visible)") || element.matches(":focus-visible");
-function Tooltip({ label, reason, reasonId, className, children }) {
+function Tooltip({ label, reason, className, children }) {
 	const [hovered, setHovered] = useState(false);
 	const [focused, setFocused] = useState(false);
 	const [dismissed, setDismissed] = useState(false);
@@ -178,13 +178,13 @@ function Tooltip({ label, reason, reasonId, className, children }) {
 		children: [children, hasTip && /* @__PURE__ */ jsxs("span", {
 			ref: tipRef,
 			popover: hydrated ? "manual" : void 0,
-			className: cx(Tooltip_module_default.tip, reason !== void 0 && Tooltip_module_default.withReason, shown && Tooltip_module_default.shown),
+			className: cx(Tooltip_module_default.tip, shown && Tooltip_module_default.shown),
 			children: [label !== void 0 && /* @__PURE__ */ jsx("span", {
 				"aria-hidden": "true",
 				className: Tooltip_module_default.label,
 				children: label
 			}), reason !== void 0 && /* @__PURE__ */ jsx("span", {
-				id: reasonId,
+				"aria-hidden": "true",
 				children: reason
 			})]
 		})]
@@ -209,12 +209,15 @@ function checkReason(disabledReason) {
 }
 function wrapped(control, { label, reason, disabledReason, className, reasonId }) {
 	if (label === void 0 && disabledReason === void 0) return control;
-	return /* @__PURE__ */ jsx(Tooltip, {
+	return /* @__PURE__ */ jsxs(Tooltip, {
 		label,
 		reason,
-		reasonId,
 		className,
-		children: control
+		children: [control, reason !== void 0 && /* @__PURE__ */ jsx("span", {
+			id: reasonId,
+			className: Button_module_default.reason,
+			children: reason
+		})]
 	});
 }
 function Button(props) {

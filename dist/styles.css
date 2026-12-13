@@ -73,8 +73,32 @@
 .lv-Button-icon:hover:not([aria-disabled="true"], :disabled) {
   background: var(--lv-raised);
 }
+
+.lv-Button-reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (scripting: none) {
+  .lv-Button-reason {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-left: var(--lv-gap-s);
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    color: var(--lv-ink);
+    font-size: 13px;
+  }
+}
 .lv-Tooltip-wrap {
   display: inline-flex;
+  align-items: center;
 }
 
 .lv-Tooltip-wrap > :first-child {
@@ -118,27 +142,6 @@
 
 .lv-Tooltip-shown {
   display: block;
-}
-
-@media (scripting: none) {
-  .lv-Tooltip-withReason {
-    position: static;
-    display: inline;
-    align-self: center;
-    width: auto;
-    max-width: none;
-    margin-left: var(--lv-gap-s);
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    text-align: start;
-  }
-
-  .lv-Tooltip-withReason::before,
-  .lv-Tooltip-withReason .lv-Tooltip-label {
-    display: none;
-  }
 }
 .lv-Card-card {
   display: flex;

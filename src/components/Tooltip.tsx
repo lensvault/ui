@@ -52,13 +52,11 @@ const isFocusVisible = (element: Element) =>
 export function Tooltip({
   label,
   reason,
-  reasonId,
   className,
   children,
 }: {
   label: string | undefined;
   reason: string | undefined;
-  reasonId: string;
   className: string | undefined;
   children: ReactNode;
 }) {
@@ -135,14 +133,14 @@ export function Tooltip({
         <span
           ref={tipRef}
           popover={hydrated ? "manual" : undefined}
-          className={cx(s.tip, reason !== undefined && s.withReason, shown && s.shown)}
+          className={cx(s.tip, shown && s.shown)}
         >
           {label !== undefined && (
             <span aria-hidden="true" className={s.label}>
               {label}
             </span>
           )}
-          {reason !== undefined && <span id={reasonId}>{reason}</span>}
+          {reason !== undefined && <span aria-hidden="true">{reason}</span>}
         </span>
       )}
     </span>

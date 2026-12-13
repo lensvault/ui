@@ -17,11 +17,9 @@ type ButtonKindProps =
   | { variant?: "primary" | "normal" | "link"; label?: undefined }
   | { variant: "icon"; label: string };
 
-interface ButtonStateProps {
-  disabled?: boolean;
-  disabledReason?: string;
-  children?: ReactNode;
-}
+type ButtonStateProps = { children?: ReactNode } & (
+  { disabled?: false; disabledReason?: string } | { disabled: true; disabledReason: string }
+);
 
 type ButtonAsButtonProps = ButtonStateProps & { href?: undefined } & Omit<
     ButtonHTMLAttributes<HTMLButtonElement>,
@@ -66,8 +64,13 @@ function checkReason(disabledReason: string | undefined) {
 function wrapped(control: ReactNode, { label, reason, disabledReason, className, reasonId }: Wrap) {
   if (label === undefined && disabledReason === undefined) return control;
   return (
-    <Tooltip label={label} reason={reason} reasonId={reasonId} className={className}>
+    <Tooltip label={label} reason={reason} className={className}>
       {control}
+      {reason !== undefined && (
+        <span id={reasonId} className={s.reason}>
+          {reason}
+        </span>
+      )}
     </Tooltip>
   );
 }

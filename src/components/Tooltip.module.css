@@ -1,5 +1,6 @@
 .wrap {
   display: inline-flex;
+  align-items: center;
 }
 
 .wrap > :first-child {
@@ -43,25 +44,4 @@
 
 .shown {
   display: block;
-}
-
-@media (scripting: none) {
-  .withReason {
-    position: static;
-    display: inline;
-    align-self: center;
-    width: auto;
-    max-width: none;
-    margin-left: var(--lv-gap-s);
-    padding: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    text-align: start;
-  }
-
-  .withReason::before,
-  .withReason .label {
-    display: none;
-  }
 }
