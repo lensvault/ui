@@ -246,7 +246,7 @@ function Button(props) {
 	checkReason(props.disabledReason);
 	if (props.href !== void 0) {
 		const { variant = "normal", label, disabled = false, disabledReason, href, children, className, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
-		const reason = disabled ? disabledReason : void 0;
+		const reason = disabled && disabledReason ? disabledReason : void 0;
 		const look = lookOf({
 			variant,
 			label,
@@ -279,7 +279,7 @@ function Button(props) {
 		});
 	}
 	const { variant = "normal", label, disabled = false, disabledReason, children, className, onClick, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
-	const reason = disabled ? disabledReason : void 0;
+	const reason = disabled && disabledReason ? disabledReason : void 0;
 	const focusable = reason !== void 0 && hydrated;
 	const look = lookOf({
 		variant,

@@ -97,7 +97,7 @@ export function Button(props: ButtonProps) {
       "aria-describedby": describedBy,
       ...rest
     } = props;
-    const reason = disabled ? disabledReason : undefined;
+    const reason = disabled && disabledReason ? disabledReason : undefined;
     const look = lookOf({ variant, label, reason, className, ariaLabel, describedBy }, reasonId);
     const control = (
       <a
@@ -133,7 +133,7 @@ export function Button(props: ButtonProps) {
     "aria-describedby": describedBy,
     ...rest
   } = props;
-  const reason = disabled ? disabledReason : undefined;
+  const reason = disabled && disabledReason ? disabledReason : undefined;
   const focusable = reason !== undefined && hydrated;
   const look = lookOf({ variant, label, reason, className, ariaLabel, describedBy }, reasonId);
   const control = (

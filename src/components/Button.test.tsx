@@ -504,6 +504,20 @@ describe("Button", () => {
     vi.restoreAllMocks();
   });
 
+  it("leaves out an empty reason in production rather than showing an empty tip", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    render(
+      <Button disabled disabledReason="">
+        Save
+      </Button>,
+    );
+    vi.unstubAllEnvs();
+    const button = screen.getByRole("button", { name: "Save" });
+    expect(button).toBeDisabled();
+    expect(button).not.toHaveAttribute("aria-describedby");
+    expect(button.parentElement?.querySelector("[popover]")).toBeNull();
+  });
+
   it("requires a reason whenever a button is disabled", () => {
     // @ts-expect-error a disabled button must say why
     const missing = <Button disabled>Save</Button>;
