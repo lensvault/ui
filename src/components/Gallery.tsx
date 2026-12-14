@@ -175,7 +175,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
         timing,
       ),
       ...tryAnimate(dialog, { backgroundColor: ends("transparent", cover) }, timing),
-      ...[...dialog.querySelectorAll("button")].flatMap((control) =>
+      ...[...dialog.querySelectorAll("button:not(:disabled)")].flatMap((control) =>
         tryAnimate(control, controls, timing),
       ),
     ];
@@ -209,7 +209,9 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
       enlargeRef.current?.focus();
     }
     if (moves.length > 0) {
-      for (const arrow of stageRef.current?.querySelectorAll(":scope > [data-arrow]") ?? []) {
+      for (const arrow of stageRef.current?.querySelectorAll(
+        ":scope > [data-arrow]:not(:disabled)",
+      ) ?? []) {
         tryAnimate(arrow, { opacity: [0, 1] }, { duration: 200 });
       }
     }

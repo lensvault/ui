@@ -320,6 +320,37 @@ describe("Gallery", () => {
     }
   });
 
+  it("keeps a disabled arrow in the page, disabled", () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    const frame = screen.getByRole("figure");
+    expect(within(frame).getAllByLabelText("Previous picture")[0]).toBeDisabled();
+    expect(within(frame).getAllByLabelText("Next picture")[0]).toBeEnabled();
+  });
+
+  it("doesn't fade a disabled arrow to full opacity, which would snap back to dimmed", async () => {
+    const animate = vi.fn(() => {
+      throw new Error("Can't animate this");
+    });
+    Element.prototype.animate = animate;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 300 }),
+    );
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    try {
+      render(<Gallery pictures={pictures} label="Lens photos" />);
+      await userEvent.click(enlarge());
+      const fadedArrows = animate.mock.contexts.filter(
+        (element) => element instanceof HTMLButtonElement && element.dataset.arrow !== undefined,
+      );
+      expect(fadedArrows).toHaveLength(1);
+      expect(fadedArrows[0]).toHaveAttribute("data-arrow", "next");
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(Element.prototype, "animate");
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("renders nothing for no pictures", () => {
     const { container } = render(<Gallery pictures={[]} label="Lens photos" />);
     expect(container).toBeEmptyDOMElement();

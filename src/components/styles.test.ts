@@ -10,6 +10,7 @@ const cssFiles = files.filter((file) => file.endsWith(".module.css"));
 const componentFiles = files.filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"));
 
 const componentVariables = new Set([
+  "--arrow-size",
   "--columns-min",
   "--table-bg",
   "--table-box-width",

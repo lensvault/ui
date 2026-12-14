@@ -42,10 +42,13 @@
 
 .arrow {
   position: absolute;
+
+  --arrow-size: calc(var(--lv-control-height) + var(--lv-gap-s));
+
   bottom: var(--lv-gap-m);
   display: grid;
-  width: calc(var(--lv-control-height) + var(--lv-gap-s));
-  height: calc(var(--lv-control-height) + var(--lv-gap-s));
+  width: var(--arrow-size);
+  height: var(--arrow-size);
   padding: 0;
   place-items: center;
   border: 1px solid var(--lv-line);
@@ -68,7 +71,7 @@
 }
 
 .prev {
-  right: calc(var(--lv-gap-m) * 2 + var(--lv-control-height) + var(--lv-gap-s));
+  right: calc(var(--lv-gap-m) * 2 + var(--arrow-size));
 }
 
 .next {

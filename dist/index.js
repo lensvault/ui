@@ -771,7 +771,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 		return [
 			...tryAnimate(img, { transform: ends(moveOnto(from, to), fullRect ? moveOnto(fullRect, to) : "none") }, timing),
 			...tryAnimate(dialog, { backgroundColor: ends("transparent", cover) }, timing),
-			...[...dialog.querySelectorAll("button")].flatMap((control) => tryAnimate(control, controls, timing))
+			...[...dialog.querySelectorAll("button:not(:disabled)")].flatMap((control) => tryAnimate(control, controls, timing))
 		];
 	};
 	const open = () => {
@@ -800,7 +800,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 			closingRef.current = false;
 			enlargeRef.current?.focus();
 		}
-		if (moves.length > 0) for (const arrow of stageRef.current?.querySelectorAll(":scope > [data-arrow]") ?? []) tryAnimate(arrow, { opacity: [0, 1] }, { duration: 200 });
+		if (moves.length > 0) for (const arrow of stageRef.current?.querySelectorAll(":scope > [data-arrow]:not(:disabled)") ?? []) tryAnimate(arrow, { opacity: [0, 1] }, { duration: 200 });
 	};
 	const morph = (change) => {
 		const img = bigRef.current;
