@@ -57,10 +57,6 @@
   transition: background 0.15s;
 }
 
-.arrow:hover {
-  background: var(--lv-raised);
-}
-
 .arrow:disabled {
   opacity: 0.4;
   cursor: default;
@@ -192,4 +188,8 @@
 .close:focus-visible {
   outline: 2px solid var(--lv-selected);
   outline-offset: -4px;
+}
+
+.arrow:hover:not(:disabled) {
+  background: var(--lv-raised);
 }

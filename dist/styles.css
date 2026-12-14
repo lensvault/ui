@@ -402,10 +402,6 @@
   transition: background 0.15s;
 }
 
-.lv-Gallery-arrow:hover {
-  background: var(--lv-raised);
-}
-
 .lv-Gallery-arrow:disabled {
   opacity: 0.4;
   cursor: default;
@@ -537,6 +533,10 @@
 .lv-Gallery-close:focus-visible {
   outline: 2px solid var(--lv-selected);
   outline-offset: -4px;
+}
+
+.lv-Gallery-arrow:hover:not(:disabled) {
+  background: var(--lv-raised);
 }
 .lv-Spinner-spinner {
   display: inline-block;
