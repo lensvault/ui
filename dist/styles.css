@@ -387,45 +387,40 @@
 
 .lv-Gallery-arrow {
   position: absolute;
-  top: 50%;
+
+  --arrow-size: calc(var(--lv-control-height) + var(--lv-gap-s));
+
+  bottom: var(--lv-gap-m);
   display: grid;
-  width: 8.5%;
-  height: 57%;
+  width: var(--arrow-size);
+  height: var(--arrow-size);
   padding: 0;
   place-items: center;
   border: 1px solid var(--lv-line);
+  border-radius: 50%;
   background: color-mix(in srgb, var(--lv-raised) 75%, transparent);
   backdrop-filter: blur(6px);
   color: var(--lv-ink);
   cursor: pointer;
-  transform: translateY(-50%);
   transition: background 0.15s;
 }
 
-.lv-Gallery-arrow:hover {
-  background: var(--lv-raised);
-}
-
 .lv-Gallery-arrow:disabled {
-  visibility: hidden;
+  opacity: 0.4;
+  cursor: default;
 }
 
 .lv-Gallery-arrow svg {
-  width: 34%;
-  max-width: 20px;
+  width: 40%;
   height: auto;
 }
 
 .lv-Gallery-prev {
-  left: 0;
-  border-left: 0;
-  border-radius: 0 var(--lv-radius) var(--lv-radius) 0;
+  right: calc(var(--lv-gap-m) * 2 + var(--arrow-size));
 }
 
 .lv-Gallery-next {
-  right: 0;
-  border-right: 0;
-  border-radius: var(--lv-radius) 0 0 var(--lv-radius);
+  right: var(--lv-gap-m);
 }
 
 .lv-Gallery-captions {
@@ -478,11 +473,6 @@
   background: transparent;
 }
 
-.lv-Gallery-viewer .lv-Gallery-arrow {
-  width: min(61px, 9vw);
-  height: min(256px, 60%);
-}
-
 .lv-Gallery-viewerStage {
   position: relative;
   min-height: 0;
@@ -490,20 +480,12 @@
 
 .lv-Gallery-viewerPicture {
   position: absolute;
-  inset: 0 calc(min(61px, 9vw) + var(--lv-gap-s));
+  inset: 0;
 }
 
 @media (aspect-ratio <= 3 / 2) {
   .lv-Gallery-viewer {
     padding-inline: 0;
-  }
-
-  .lv-Gallery-viewer .lv-Gallery-arrow {
-    height: min(60%, calc(min(61px, 9vw) * 256 / 61));
-  }
-
-  .lv-Gallery-viewerPicture {
-    inset: 0;
   }
 }
 
@@ -554,6 +536,10 @@
 .lv-Gallery-close:focus-visible {
   outline: 2px solid var(--lv-selected);
   outline-offset: -4px;
+}
+
+.lv-Gallery-arrow:hover:not(:disabled) {
+  background: var(--lv-raised);
 }
 .lv-Spinner-spinner {
   display: inline-block;

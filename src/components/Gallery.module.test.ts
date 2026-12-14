@@ -13,17 +13,20 @@ describe("Gallery.module.css", () => {
     expect(pictures).toMatch(/max-height: 100%;/);
   });
 
-  it("lets the enlarged picture fill the window's width, under the arrows, unless the window is much wider than tall", () => {
-    const narrow = /@media \(aspect-ratio <= 3 \/ 2\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
-    expect(narrow).toMatch(/\.viewer \{\s*padding-inline: 0;\s*\}/);
-    expect(narrow).toMatch(/\.viewerPicture \{\s*inset: 0;\s*\}/);
-    expect(css).toMatch(
-      /\.viewerPicture \{\s*position: absolute;\s*inset: 0 calc\(min\(61px, 9vw\) \+ var\(--lv-gap-s\)\);/,
-    );
+  const arrow = /(?:^|\n)\.arrow \{([^}]*)\}/.exec(css)?.[1] ?? "";
+
+  it("lets the enlarged picture fill the window, with the arrows over its bottom right corner", () => {
+    expect(css).toMatch(/\.viewerPicture \{\s*position: absolute;\s*inset: 0;/);
+    expect(arrow).toMatch(/position: absolute;/);
+    expect(arrow).toMatch(/bottom: /);
   });
 
-  it("keeps the narrow-window arrows at the same shape as the wide ones", () => {
-    const narrow = /@media \(aspect-ratio <= 3 \/ 2\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
-    expect(narrow).toContain("height: min(60%, calc(min(61px, 9vw) * 256 / 61));");
+  it("makes both arrows round and sits them together at the right", () => {
+    expect(arrow).toMatch(/border-radius: 50%;/);
+    expect(arrow).toMatch(/--arrow-size: calc\(var\(--lv-control-height\) \+ var\(--lv-gap-s\)\);/);
+    expect(arrow).toMatch(/width: var\(--arrow-size\);/);
+    expect(arrow).toMatch(/height: var\(--arrow-size\);/);
+    expect(/\.next \{([^}]*)\}/.exec(css)?.[1]).toMatch(/right: var\(--lv-gap-m\);/);
+    expect(/\.prev \{([^}]*)\}/.exec(css)?.[1]).toMatch(/right: calc\(.*var\(--arrow-size\)\);/);
   });
 });

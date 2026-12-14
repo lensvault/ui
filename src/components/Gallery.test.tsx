@@ -43,6 +43,17 @@ describe("Gallery", () => {
     close.mockClear();
   });
 
+  it("puts previous before next, as two buttons side by side", () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    const buttons = within(enlarge().parentElement ?? document.body).getAllByRole("button", {
+      name: /(Previous|Next) picture/,
+    });
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Previous picture",
+      "Next picture",
+    ]);
+  });
+
   it("shows one picture at a time and steps through them without wrapping round", async () => {
     render(<Gallery pictures={pictures} label="Lens photos" />);
     const previous = arrow("Previous picture");
@@ -302,6 +313,37 @@ describe("Gallery", () => {
       await waitFor(() => {
         expect(dialog()).not.toHaveAttribute("open");
       });
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(Element.prototype, "animate");
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps a disabled arrow in the page, disabled", () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    const frame = screen.getByRole("figure");
+    expect(within(frame).getAllByLabelText("Previous picture")[0]).toBeDisabled();
+    expect(within(frame).getAllByLabelText("Next picture")[0]).toBeEnabled();
+  });
+
+  it("doesn't fade a disabled arrow to full opacity, which would snap back to dimmed", async () => {
+    const animate = vi.fn(() => {
+      throw new Error("Can't animate this");
+    });
+    Element.prototype.animate = animate;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 300 }),
+    );
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    try {
+      render(<Gallery pictures={pictures} label="Lens photos" />);
+      await userEvent.click(enlarge());
+      const fadedArrows = animate.mock.contexts.filter(
+        (element) => element instanceof HTMLButtonElement && element.dataset.arrow !== undefined,
+      );
+      expect(fadedArrows).toHaveLength(1);
+      expect(fadedArrows[0]).toHaveAttribute("data-arrow", "next");
     } finally {
       vi.restoreAllMocks();
       Reflect.deleteProperty(Element.prototype, "animate");
