@@ -43,6 +43,17 @@ describe("Gallery", () => {
     close.mockClear();
   });
 
+  it("puts previous before next, as two buttons side by side", () => {
+    render(<Gallery pictures={pictures} label="Lens photos" />);
+    const buttons = within(enlarge().parentElement ?? document.body).getAllByRole("button", {
+      name: /(Previous|Next) picture/,
+    });
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Previous picture",
+      "Next picture",
+    ]);
+  });
+
   it("shows one picture at a time and steps through them without wrapping round", async () => {
     render(<Gallery pictures={pictures} label="Lens photos" />);
     const previous = arrow("Previous picture");
