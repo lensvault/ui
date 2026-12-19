@@ -22,12 +22,6 @@
   border-radius: var(--lv-radius-small);
 }
 
-.tall {
-  max-height: 80vh;
-  overflow-y: auto;
-  scroll-padding-top: var(--table-head-height, 0);
-}
-
 .frame[data-cut-end]::after {
   position: absolute;
   top: 0;
@@ -65,13 +59,6 @@
   border-bottom: 1px solid var(--lv-line);
 }
 
-.tall thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--table-bg, var(--lv-bg));
-}
-
 .table th:first-child,
 .table td:first-child {
   position: sticky;
@@ -90,10 +77,6 @@
   background: linear-gradient(to right, var(--table-bg, var(--lv-bg)), transparent);
   content: "";
   pointer-events: none;
-}
-
-.tall thead th:first-child {
-  z-index: 3;
 }
 
 .lead {
