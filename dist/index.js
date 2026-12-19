@@ -1343,7 +1343,6 @@ function Stack({ gap = "m", row = false, className, style, children }) {
 var Table_module_default = {
 	frame: "lv-Table-frame",
 	scroller: "lv-Table-scroller",
-	tall: "lv-Table-tall",
 	table: "lv-Table-table",
 	lead: "lv-Table-lead",
 	caret: "lv-Table-caret",
@@ -1358,7 +1357,6 @@ var Table_module_default = {
 	lastInGroup: "lv-Table-lastInGroup"
 };
 // src/components/Table.tsx
-var stickyHeaderRows = 30;
 var tabbable = [
 	"a[href]",
 	"area[href]",
@@ -1397,7 +1395,6 @@ function useScroller() {
 		const frame = frameRef.current;
 		const scroller = scrollerRef.current;
 		if (!frame || !scroller) return;
-		const head = scroller.querySelector("thead");
 		const update = () => {
 			const { scrollLeft, clientWidth, scrollWidth, clientHeight, offsetWidth, offsetHeight } = scroller;
 			frame.toggleAttribute("data-cut-start", scrollLeft > 0);
@@ -1405,14 +1402,12 @@ function useScroller() {
 			frame.style.setProperty("--table-box-width", px(clientWidth));
 			frame.style.setProperty("--table-scrollbar-width", px(offsetWidth - clientWidth));
 			frame.style.setProperty("--table-scrollbar-height", px(offsetHeight - clientHeight));
-			frame.style.setProperty("--table-head-height", px(head?.offsetHeight ?? 0));
 		};
 		update();
 		scroller.addEventListener("scroll", update, { passive: true });
 		const observer = new ResizeObserver(update);
 		observer.observe(scroller);
 		if (scroller.firstElementChild) observer.observe(scroller.firstElementChild);
-		if (head) observer.observe(head);
 		return () => {
 			scroller.removeEventListener("scroll", update);
 			observer.disconnect();
@@ -1582,7 +1577,7 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 		children: [
 			/* @__PURE__ */ jsx("div", {
 				ref: scrollerRef,
-				className: cx(Table_module_default.scroller, visibleRows > stickyHeaderRows && Table_module_default.tall),
+				className: Table_module_default.scroller,
 				children: /* @__PURE__ */ jsxs("table", {
 					className: cx(text_module_default.text, Table_module_default.table),
 					role: tree ? "treegrid" : void 0,

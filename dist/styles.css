@@ -865,12 +865,6 @@
   border-radius: var(--lv-radius-small);
 }
 
-.lv-Table-tall {
-  max-height: 80vh;
-  overflow-y: auto;
-  scroll-padding-top: var(--table-head-height, 0);
-}
-
 .lv-Table-frame[data-cut-end]::after {
   position: absolute;
   top: 0;
@@ -908,13 +902,6 @@
   border-bottom: 1px solid var(--lv-line);
 }
 
-.lv-Table-tall thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--table-bg, var(--lv-bg));
-}
-
 .lv-Table-table th:first-child,
 .lv-Table-table td:first-child {
   position: sticky;
@@ -933,10 +920,6 @@
   background: linear-gradient(to right, var(--table-bg, var(--lv-bg)), transparent);
   content: "";
   pointer-events: none;
-}
-
-.lv-Table-tall thead th:first-child {
-  z-index: 3;
 }
 
 .lv-Table-lead {

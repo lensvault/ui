@@ -40,7 +40,6 @@ interface Row<T> {
   hiddenUntilExpanded: boolean;
 }
 
-const stickyHeaderRows = 30;
 const tabbable = [
   "a[href]",
   "area[href]",
@@ -87,7 +86,6 @@ function useScroller() {
     const frame = frameRef.current;
     const scroller = scrollerRef.current;
     if (!frame || !scroller) return;
-    const head = scroller.querySelector("thead");
     const update = () => {
       const { scrollLeft, clientWidth, scrollWidth, clientHeight, offsetWidth, offsetHeight } =
         scroller;
@@ -96,14 +94,12 @@ function useScroller() {
       frame.style.setProperty("--table-box-width", px(clientWidth));
       frame.style.setProperty("--table-scrollbar-width", px(offsetWidth - clientWidth));
       frame.style.setProperty("--table-scrollbar-height", px(offsetHeight - clientHeight));
-      frame.style.setProperty("--table-head-height", px(head?.offsetHeight ?? 0));
     };
     update();
     scroller.addEventListener("scroll", update, { passive: true });
     const observer = new ResizeObserver(update);
     observer.observe(scroller);
     if (scroller.firstElementChild) observer.observe(scroller.firstElementChild);
-    if (head) observer.observe(head);
     return () => {
       scroller.removeEventListener("scroll", update);
       observer.disconnect();
@@ -304,7 +300,7 @@ export function Table<T>({
 
   return (
     <div ref={frameRef} className={cx(s.frame, className)}>
-      <div ref={scrollerRef} className={cx(s.scroller, visibleRows > stickyHeaderRows && s.tall)}>
+      <div ref={scrollerRef} className={s.scroller}>
         <table
           className={cx(t.text, s.table)}
           role={tree ? "treegrid" : undefined}
