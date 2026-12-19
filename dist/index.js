@@ -1439,7 +1439,7 @@ function keepOneTabStop(body, isActive) {
 		}
 	}
 }
-function Table({ items, rowKey, columns, caption, className, childItems, expandLabel = defaultExpandLabel }) {
+function Table({ items, rowKey, columns, caption, className, childItems, expandLabel = defaultExpandLabel, scroll = "box" }) {
 	const hydrated = useHydrated();
 	const [expanded, setExpanded] = useState(() => /* @__PURE__ */ new Set());
 	const [chosenKey, setChosenKey] = useState();
@@ -1480,6 +1480,7 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 	const expandable = rows.some((row) => row.children.length > 0);
 	const tree = expandable && hydrated;
 	const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
+	const tall = scroll === "box" && visibleRows > stickyHeaderRows;
 	const activeKey = rows.some((row) => row.key === chosenKey) ? chosenKey : rows[0]?.key;
 	useEffect(() => {
 		const body = bodyRef.current;
@@ -1582,7 +1583,7 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 		children: [
 			/* @__PURE__ */ jsx("div", {
 				ref: scrollerRef,
-				className: cx(Table_module_default.scroller, visibleRows > stickyHeaderRows && Table_module_default.tall),
+				className: cx(Table_module_default.scroller, tall && Table_module_default.tall),
 				children: /* @__PURE__ */ jsxs("table", {
 					className: cx(text_module_default.text, Table_module_default.table),
 					role: tree ? "treegrid" : void 0,

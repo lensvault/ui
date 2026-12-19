@@ -110,6 +110,26 @@ describe("Table", () => {
     expect(scroller()).toHaveClass(s.tall ?? "");
   });
 
+  it("leaves the page to scroll a long table with scroll page", () => {
+    const many = Array.from({ length: 50 }, (_, index) => ({
+      id: String(index),
+      name: `Lens ${String(index)}`,
+      focalLengthMm: index,
+    }));
+    const { container } = render(
+      <Table
+        items={many}
+        rowKey={(lens) => lens.id}
+        columns={columns}
+        className="site"
+        scroll="page"
+      />,
+    );
+    expect(screen.getAllByRole("row")).toHaveLength(51);
+    expect(container.querySelector(".site > div")).toHaveClass(s.scroller ?? "");
+    expect(container.querySelector(".site > div")).not.toHaveClass(s.tall ?? "");
+  });
+
   it("counts only the rows shown when deciding to keep the header in view", () => {
     const parents = Array.from({ length: 20 }, (_, index) => ({
       id: String(index),

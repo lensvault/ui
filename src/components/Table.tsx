@@ -27,6 +27,7 @@ export interface TableProps<T> {
   className?: string;
   childItems?: (item: T) => readonly T[];
   expandLabel?: (item: T, children: readonly T[]) => string;
+  scroll?: "box" | "page";
 }
 
 interface Row<T> {
@@ -143,6 +144,7 @@ export function Table<T>({
   className,
   childItems,
   expandLabel = defaultExpandLabel,
+  scroll = "box",
 }: TableProps<T>) {
   const hydrated = useHydrated();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
@@ -185,6 +187,7 @@ export function Table<T>({
   const expandable = rows.some((row) => row.children.length > 0);
   const tree = expandable && hydrated;
   const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
+  const tall = scroll === "box" && visibleRows > stickyHeaderRows;
   const activeKey = rows.some((row) => row.key === chosenKey) ? chosenKey : rows[0]?.key;
 
   useEffect(() => {
@@ -304,7 +307,7 @@ export function Table<T>({
 
   return (
     <div ref={frameRef} className={cx(s.frame, className)}>
-      <div ref={scrollerRef} className={cx(s.scroller, visibleRows > stickyHeaderRows && s.tall)}>
+      <div ref={scrollerRef} className={cx(s.scroller, tall && s.tall)}>
         <table
           className={cx(t.text, s.table)}
           role={tree ? "treegrid" : undefined}
