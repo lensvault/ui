@@ -1048,6 +1048,10 @@
     display: block;
   }
 
+  .lv-Table-table caption {
+    display: block;
+  }
+
   .lv-Table-table thead {
     position: absolute;
     width: 1px;

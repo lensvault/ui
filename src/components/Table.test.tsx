@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
@@ -407,5 +409,11 @@ describe("Table with expandable rows", () => {
     expect(stores).toEqual(["Camera House", "Camera House kit", "Camera House used", "JB"]);
     expect(container.querySelector("table[role], tr[aria-level]")).toBeNull();
     expect(container.querySelector("tr[tabindex]")).toBeNull();
+  });
+
+  it("keeps the caption a block in card mode, so it spans the width instead of shrinking beside the cards", () => {
+    const css = readFileSync(join(import.meta.dirname, "Table.module.css"), "utf8");
+    const cardMode = css.slice(css.indexOf("@media (width < 600px)"));
+    expect(cardMode).toMatch(/\.table caption \{[^}]*display: block/);
   });
 });

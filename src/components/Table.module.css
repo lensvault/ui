@@ -205,6 +205,10 @@
     display: block;
   }
 
+  .table caption {
+    display: block;
+  }
+
   .table thead {
     position: absolute;
     width: 1px;
