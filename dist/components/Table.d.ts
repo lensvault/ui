@@ -13,6 +13,5 @@ export interface TableProps<T> {
     className?: string;
     childItems?: (item: T) => readonly T[];
     expandLabel?: (item: T, children: readonly T[]) => string;
-    scroll?: "box" | "page";
 }
-export declare function Table<T>({ items, rowKey, columns, caption, className, childItems, expandLabel, scroll, }: TableProps<T>): import("react").JSX.Element;
+export declare function Table<T>({ items, rowKey, columns, caption, className, childItems, expandLabel, }: TableProps<T>): import("react").JSX.Element;

@@ -92,64 +92,18 @@ describe("Table", () => {
     for (const row of screen.getAllByRole("row")) expect(row).not.toHaveAttribute("tabindex");
   });
 
-  it("keeps the header in view past 30 rows only", () => {
-    const many = (count: number) =>
-      Array.from({ length: count }, (_, index) => ({
-        id: String(index),
-        name: `Lens ${String(index)}`,
-        focalLengthMm: index,
-      }));
-    const { container, rerender } = render(
-      <Table items={many(30)} rowKey={(lens) => lens.id} columns={columns} className="site" />,
-    );
-    const scroller = () => container.querySelector(".site > div");
-    expect(scroller()).not.toHaveClass(s.tall ?? "");
-    rerender(
-      <Table items={many(31)} rowKey={(lens) => lens.id} columns={columns} className="site" />,
-    );
-    expect(scroller()).toHaveClass(s.tall ?? "");
-  });
-
-  it("leaves the page to scroll a long table with scroll page", () => {
+  it("renders every row of a long table with no vertical box", () => {
     const many = Array.from({ length: 50 }, (_, index) => ({
       id: String(index),
       name: `Lens ${String(index)}`,
       focalLengthMm: index,
     }));
     const { container } = render(
-      <Table
-        items={many}
-        rowKey={(lens) => lens.id}
-        columns={columns}
-        className="site"
-        scroll="page"
-      />,
+      <Table items={many} rowKey={(lens) => lens.id} columns={columns} className="site" />,
     );
     expect(screen.getAllByRole("row")).toHaveLength(51);
     expect(container.querySelector(".site > div")).toHaveClass(s.scroller ?? "");
-    expect(container.querySelector(".site > div")).not.toHaveClass(s.tall ?? "");
-  });
-
-  it("counts only the rows shown when deciding to keep the header in view", () => {
-    const parents = Array.from({ length: 20 }, (_, index) => ({
-      id: String(index),
-      name: `Lens ${String(index)}`,
-      focalLengthMm: index,
-    }));
-    const table = (
-      <Table
-        items={parents}
-        rowKey={(lens) => lens.id}
-        columns={columns}
-        className="site"
-        childItems={(lens) => [{ ...lens, id: `${lens.id}-kit` }]}
-      />
-    );
-    const container = document.createElement("div");
-    container.innerHTML = renderToString(table);
-    expect(container.querySelector(".site > div")).not.toHaveClass(s.tall ?? "");
-    render(table);
-    expect(document.querySelector(".site > div")).not.toHaveClass(s.tall ?? "");
+    expect(s.tall).toBeUndefined();
   });
 });
 

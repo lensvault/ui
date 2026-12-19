@@ -47,6 +47,7 @@ Linting is strict and warnings fail. Fix the code rather than switching a rule o
 - CSS modules use only theme tokens (`var(--lv-...)`). Stylelint rejects raw colours, and `styles.test.ts` rejects unknown variables and classes a module doesn't define.
 - Corners stay small and sharp (`--lv-radius`, `--lv-radius-small`).
 - Styling is CSS only: React state never picks a colour.
+- A Table never scrolls vertically inside itself. When the table is the page's focus, it is one long table that scrolls with the page. When it isn't, and shouldn't take much room, show a fixed number of rows suited to it and page with buttons (`Pagination`).
 - Test behaviour with Testing Library (roles, labels, events), not pixel snapshots.
 
 ## Code rules
