@@ -14,7 +14,6 @@ const componentVariables = new Set([
   "--columns-min",
   "--table-bg",
   "--table-box-width",
-  "--table-head-height",
   "--table-scrollbar-width",
   "--table-scrollbar-height",
 ]);
