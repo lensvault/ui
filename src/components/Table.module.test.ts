@@ -20,12 +20,14 @@ describe("Table.module.css", () => {
     );
     const selectorsOf = (declaration: string) =>
       rules.filter((rule) => rule.declarations.includes(declaration)).map((rule) => rule.selector);
-    const [clipped, ...otherClipped] = selectorsOf("overflow-x: clip;");
+    const [box, ...otherBoxes] = selectorsOf("overflow-x: visible;");
     const [stuck, ...otherStuck] = selectorsOf("top: var(--table-heading-top, 0);");
-    expect([...otherClipped, ...otherStuck]).toEqual([]);
-    expect(clipped).toBe(".stickyHeader[data-fits] > .scroller");
-    expect(stuck).toBe(`${clipped ?? ""} > .table > thead > tr > th`);
+    expect([...otherBoxes, ...otherStuck]).toEqual([]);
+    expect(box).toBe(".stickyHeader[data-fits] > .scroller");
+    expect(stuck).toBe(`${box ?? ""} > .table > thead > tr > th`);
     expect(selectorsOf("position: sticky;")).toEqual([stuck]);
-    expect(css.match(/overflow-x: clip;|var\(--table-heading-top|\.stickyHeader/g)).toHaveLength(4);
+    expect(css.match(/overflow-x: visible;|var\(--table-heading-top|\.stickyHeader/g)).toHaveLength(
+      4,
+    );
   });
 });

@@ -84,10 +84,10 @@
 }
 
 /* A box that scrolls sideways would hold the headings, so it stops being one, but only once
-   Table.tsx has measured that the table fits: a wider one clipped would hide columns for good. */
+   Table.tsx has measured that the table fits: a wider one would spill out of the page. */
 @media (width >= 600px) {
   .stickyHeader[data-fits] > .scroller {
-    overflow-x: clip;
+    overflow-x: visible;
   }
 
   .stickyHeader[data-fits] > .scroller > .table > thead > tr > th {

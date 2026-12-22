@@ -1459,7 +1459,7 @@ function useScroller(stickyHeader) {
 			const { scrollLeft, clientWidth, scrollWidth, clientHeight, offsetWidth, offsetHeight } = scroller;
 			frame.toggleAttribute("data-cut-start", scrollLeft > 0);
 			frame.toggleAttribute("data-cut-end", scrollLeft + clientWidth < scrollWidth - 1);
-			frame.toggleAttribute("data-fits", stickyHeader && scrollLeft <= 0 && clientWidth >= scrollWidth - 1);
+			frame.toggleAttribute("data-fits", stickyHeader && scrollLeft <= 0 && clientWidth >= scrollWidth);
 			frame.style.setProperty("--table-box-width", px(clientWidth));
 			frame.style.setProperty("--table-scrollbar-width", px(offsetWidth - clientWidth));
 			frame.style.setProperty("--table-scrollbar-height", px(offsetHeight - clientHeight));

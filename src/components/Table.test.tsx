@@ -204,10 +204,8 @@ describe("Table with a sticky header", () => {
       stubBox(800, 800);
       render(table(true));
       expect(frame()).toHaveAttribute("data-fits");
-      resizeTo(800, 802);
-      expect(frame()).not.toHaveAttribute("data-fits");
       resizeTo(800, 801);
-      expect(frame()).toHaveAttribute("data-fits");
+      expect(frame()).not.toHaveAttribute("data-fits");
       resizeTo(800, 800, 5);
       expect(frame()).not.toHaveAttribute("data-fits");
       resizeTo(900, 900);
