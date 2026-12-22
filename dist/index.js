@@ -425,6 +425,7 @@ function Details({ summary, children }) {
 }
 var Facts_module_default = {
 	facts: "lv-Facts-facts",
+	pair: "lv-Facts-pair",
 	name: "lv-Facts-name",
 	value: "lv-Facts-value"
 };
@@ -432,13 +433,17 @@ var Facts_module_default = {
 function Facts({ facts, className }) {
 	return /* @__PURE__ */ jsx("dl", {
 		className: cx(text_module_default.text, Facts_module_default.facts, className),
-		children: facts.map((fact, index) => /* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx("dt", {
-			className: Facts_module_default.name,
-			children: fact.name
-		}), /* @__PURE__ */ jsx("dd", {
-			className: Facts_module_default.value,
-			children: fact.value
-		})] }, index))
+		children: facts.map((fact, index) => /* @__PURE__ */ jsxs("div", {
+			className: Facts_module_default.pair,
+			hidden: fact.hidden,
+			children: [/* @__PURE__ */ jsx("dt", {
+				className: Facts_module_default.name,
+				children: fact.name
+			}), /* @__PURE__ */ jsx("dd", {
+				className: Facts_module_default.value,
+				children: fact.value
+			})]
+		}, index))
 	});
 }
 // src/components/field-control.ts
