@@ -975,6 +975,10 @@
     z-index: 2;
     background: var(--table-bg, var(--lv-bg));
   }
+
+  .lv-Table-stickyHeader[data-fits] > .lv-Table-scroller > .lv-Table-table > * > tr > :first-child {
+    left: auto;
+  }
 }
 
 .lv-Table-lead {

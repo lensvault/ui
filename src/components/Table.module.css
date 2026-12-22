@@ -96,6 +96,10 @@
     z-index: 2;
     background: var(--table-bg, var(--lv-bg));
   }
+
+  .stickyHeader[data-fits] > .scroller > .table > * > tr > :first-child {
+    left: auto;
+  }
 }
 
 .lead {
