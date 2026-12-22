@@ -9,10 +9,10 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 1. Install it at a tag:
 
    ```sh
-   pnpm add github:lensvault/ui#v0.6.0
+   pnpm add github:lensvault/ui#v0.7.0
    ```
 
-   (`npm install github:lensvault/ui#v0.6.0` works the same way.)
+   (`npm install github:lensvault/ui#v0.7.0` works the same way.)
 
 2. Define the site's theme. A missing token is a type error:
 
@@ -75,6 +75,8 @@ Links navigate and buttons act. `Button` comes in four kinds, and none of them i
 | `normal` (default) | Outlined in `muted`, no fill                     | Every other action                                                          |
 | `link`             | Bold text, no box, underlined on hover           | Minor actions and actions in table rows; it adds no height to the row       |
 | `icon`             | The icon only; `label` names it and is a tooltip | Common, obvious actions only: close, previous and next, the watch eye, copy |
+
+`FilePicker`'s button is Primary; pass `variant="normal"` when the page or modal has another main action.
 
 ```tsx
 <Button variant="icon" label="Copy short link" onClick={copy}>

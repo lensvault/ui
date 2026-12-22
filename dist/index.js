@@ -545,7 +545,7 @@ function formatFileSize(sizeBytes, locale) {
 	}).format(sizeBytes / match.sizeBytes);
 }
 // src/components/FilePicker.tsx
-function FilePicker({ file, onChange, accept, buttonText = "Choose a file", hint }) {
+function FilePicker({ file, onChange, accept, buttonText = "Choose a file", variant = "primary", hint }) {
 	const inputRef = useRef(null);
 	const [dragging, setDragging] = useState(false);
 	const [rejection, setRejection] = useState();
@@ -578,7 +578,7 @@ function FilePicker({ file, onChange, accept, buttonText = "Choose a file", hint
 		},
 		children: [
 			/* @__PURE__ */ jsxs("div", { children: [/* @__PURE__ */ jsx(Button, {
-				variant: "primary",
+				variant,
 				onClick: () => inputRef.current?.click(),
 				children: buttonText
 			}), /* @__PURE__ */ jsx("input", {

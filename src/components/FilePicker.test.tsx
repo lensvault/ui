@@ -1,6 +1,7 @@
 import { createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { Button } from "./Button.js";
 import { FilePicker } from "./FilePicker.js";
 
 const sample = new File(["x".repeat(2048)], "route.gpx", { type: "application/gpx+xml" });
@@ -37,6 +38,26 @@ describe("FilePicker", () => {
     const click = vi.spyOn(fileInput(container), "click");
     await userEvent.click(screen.getByRole("button", { name: "Choose a route" }));
     expect(click).toHaveBeenCalledOnce();
+  });
+
+  it("draws its button as Primary unless told Normal", () => {
+    const { rerender } = render(
+      <>
+        <Button variant="primary">Save</Button>
+        <Button variant="normal">Cancel</Button>
+        <FilePicker onChange={vi.fn()} buttonText="Import" />
+      </>,
+    );
+    const classOf = (name: string) => screen.getByRole("button", { name }).className;
+    expect(classOf("Import")).toBe(classOf("Save"));
+    rerender(
+      <>
+        <Button variant="primary">Save</Button>
+        <Button variant="normal">Cancel</Button>
+        <FilePicker onChange={vi.fn()} buttonText="Import" variant="normal" />
+      </>,
+    );
+    expect(classOf("Import")).toBe(classOf("Cancel"));
   });
 
   it("shows the chosen file with its size, and removes it", async () => {

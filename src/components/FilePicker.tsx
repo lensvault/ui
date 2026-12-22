@@ -12,6 +12,7 @@ export interface FilePickerProps {
   onChange: (file: File | undefined) => void;
   accept?: string;
   buttonText?: string;
+  variant?: "primary" | "normal";
   hint?: ReactNode;
 }
 
@@ -20,6 +21,7 @@ export function FilePicker({
   onChange,
   accept,
   buttonText = "Choose a file",
+  variant = "primary",
   hint,
 }: FilePickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -56,7 +58,7 @@ export function FilePicker({
       }}
     >
       <div>
-        <Button variant="primary" onClick={() => inputRef.current?.click()}>
+        <Button variant={variant} onClick={() => inputRef.current?.click()}>
           {buttonText}
         </Button>
         <input
