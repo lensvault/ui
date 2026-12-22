@@ -174,6 +174,19 @@ describe("Pagination", () => {
       expect(compactForm()).toHaveTextContent(text);
     });
 
+    it.each([
+      { numbers: "short", previous: 22 },
+      { numbers: "all", previous: 98 },
+    ] as const)(
+      "steps back from page 99 of 23 to $previous with $numbers numbers",
+      async ({ numbers, previous }) => {
+        const onChange = vi.fn();
+        render(short({ numbers, currentPage: 99, onChange }));
+        await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
+        expect(onChange).toHaveBeenCalledExactlyOnceWith(previous);
+      },
+    );
+
     it("has no compact form when there are no pages", () => {
       render(short({ pageCount: 0, currentPage: 1 }));
       expect(screen.queryByText(/ of 0$/)).not.toBeInTheDocument();

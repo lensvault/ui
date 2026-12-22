@@ -1120,9 +1120,10 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 	});
 	const loadingPage = pendingLoad?.page;
 	const loading = loadingPage !== void 0;
-	const onFirst = currentPage <= 1;
 	const onLast = currentPage >= pageCount;
 	const nearestPage = Math.min(Math.max(currentPage, 1), pageCount);
+	const stepBackFrom = short ? nearestPage : currentPage;
+	const onFirst = stepBackFrom <= 1;
 	const nextUnavailable = onLast && (!hasMore || loading);
 	const slots = short ? shortPageNumbers(pageCount, currentPage) : pageNumbers(pageCount);
 	const loadMore = () => {
@@ -1170,7 +1171,7 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 					"aria-label": "Previous page",
 					"aria-disabled": onFirst,
 					onClick: () => {
-						if (!onFirst) onChange(currentPage - 1);
+						if (!onFirst) onChange(stepBackFrom - 1);
 					},
 					children: /* @__PURE__ */ jsx("span", {
 						"aria-hidden": "true",
