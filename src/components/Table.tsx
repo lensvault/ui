@@ -24,6 +24,7 @@ export interface TableProps<T> {
   rowKey: (item: T) => string;
   columns: readonly TableColumn<T>[];
   caption?: ReactNode;
+  stickyHeader?: boolean;
   className?: string;
   childItems?: (item: T) => readonly T[];
   expandLabel?: (item: T, children: readonly T[]) => string;
@@ -79,7 +80,7 @@ const caretIcon = (
 
 const px = (size: number) => `${String(size)}px`;
 
-function useScroller() {
+function useScroller(stickyHeader: boolean) {
   const frameRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -91,6 +92,10 @@ function useScroller() {
         scroller;
       frame.toggleAttribute("data-cut-start", scrollLeft > 0);
       frame.toggleAttribute("data-cut-end", scrollLeft + clientWidth < scrollWidth - 1);
+      frame.toggleAttribute(
+        "data-fits",
+        stickyHeader && scrollLeft <= 0 && clientWidth >= scrollWidth,
+      );
       frame.style.setProperty("--table-box-width", px(clientWidth));
       frame.style.setProperty("--table-scrollbar-width", px(offsetWidth - clientWidth));
       frame.style.setProperty("--table-scrollbar-height", px(offsetHeight - clientHeight));
@@ -104,7 +109,7 @@ function useScroller() {
       scroller.removeEventListener("scroll", update);
       observer.disconnect();
     };
-  }, []);
+  }, [stickyHeader]);
   return { frameRef, scrollerRef };
 }
 
@@ -136,6 +141,7 @@ export function Table<T>({
   rowKey,
   columns,
   caption,
+  stickyHeader = false,
   className,
   childItems,
   expandLabel = defaultExpandLabel,
@@ -145,7 +151,7 @@ export function Table<T>({
   const [chosenKey, setChosenKey] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
   const bodyRef = useRef<HTMLTableSectionElement>(null);
-  const { frameRef, scrollerRef } = useScroller();
+  const { frameRef, scrollerRef } = useScroller(stickyHeader);
   const id = useId();
   const hintId = `${id}-hint`;
   const expandLabelId = (positionInSet: number) => `${id}-expand-${String(positionInSet)}`;
@@ -299,7 +305,7 @@ export function Table<T>({
   };
 
   return (
-    <div ref={frameRef} className={cx(s.frame, className)}>
+    <div ref={frameRef} className={cx(s.frame, stickyHeader && s.stickyHeader, className)}>
       <div ref={scrollerRef} className={s.scroller}>
         <table
           className={cx(t.text, s.table)}

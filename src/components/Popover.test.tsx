@@ -35,6 +35,17 @@ describe("Popover", () => {
     await userEvent.click(screen.getByText("Elsewhere"));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+
+  it("doesn't pass on the space for a page's stuck bar, as its panel isn't under one", async () => {
+    render(
+      <div ref={(parent) => parent?.style.setProperty("--table-heading-top", "60px")}>
+        <Popover label="Details">Panel text</Popover>
+      </div>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    const panel = getComputedStyle(screen.getByRole("dialog"));
+    expect(panel.getPropertyValue("--table-heading-top").trim()).toBe("0");
+  });
 });
 
 describe("placeBelow", () => {

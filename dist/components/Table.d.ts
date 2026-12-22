@@ -10,8 +10,9 @@ export interface TableProps<T> {
     rowKey: (item: T) => string;
     columns: readonly TableColumn<T>[];
     caption?: ReactNode;
+    stickyHeader?: boolean;
     className?: string;
     childItems?: (item: T) => readonly T[];
     expandLabel?: (item: T, children: readonly T[]) => string;
 }
-export declare function Table<T>({ items, rowKey, columns, caption, className, childItems, expandLabel, }: TableProps<T>): import("react").JSX.Element;
+export declare function Table<T>({ items, rowKey, columns, caption, stickyHeader, className, childItems, expandLabel, }: TableProps<T>): import("react").JSX.Element;

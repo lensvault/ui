@@ -16,6 +16,7 @@ const componentVariables = new Set([
   "--pagination-numbers",
   "--pagination-compact",
   "--table-box-width",
+  "--table-heading-top",
   "--table-scrollbar-width",
   "--table-scrollbar-height",
 ]);

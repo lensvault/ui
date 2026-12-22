@@ -140,6 +140,7 @@
 }
 .lv-Card-card {
   --table-bg: var(--lv-surface);
+  --table-heading-top: 0;
 
   display: flex;
   flex-direction: column;
@@ -722,6 +723,7 @@
 
 .lv-Popover-panel {
   --table-bg: var(--lv-raised);
+  --table-heading-top: 0;
 
   position: fixed;
   z-index: 50;
@@ -883,6 +885,10 @@
   overflow-x: auto;
 }
 
+.lv-Table-frame:not([data-fits]) > .lv-Table-scroller {
+  --table-heading-top: 0;
+}
+
 @supports not selector(::-webkit-scrollbar) {
   .lv-Table-scroller {
     scrollbar-color: var(--lv-muted) transparent;
@@ -954,6 +960,25 @@
   background: linear-gradient(to right, var(--table-bg, var(--lv-bg)), transparent);
   content: "";
   pointer-events: none;
+}
+
+/* A box that scrolls sideways would hold the headings, so it stops being one, but only once
+   Table.tsx has measured that the table fits: a wider one would spill out of the page. */
+@media (width >= 600px) {
+  .lv-Table-stickyHeader[data-fits] > .lv-Table-scroller {
+    overflow-x: visible;
+  }
+
+  .lv-Table-stickyHeader[data-fits] > .lv-Table-scroller > .lv-Table-table > thead > tr > th {
+    position: sticky;
+    top: var(--table-heading-top, 0);
+    z-index: 2;
+    background: var(--table-bg, var(--lv-bg));
+  }
+
+  .lv-Table-stickyHeader[data-fits] > .lv-Table-scroller > .lv-Table-table > * > tr > :first-child {
+    left: auto;
+  }
 }
 
 .lv-Table-lead {

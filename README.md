@@ -9,10 +9,10 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 1. Install it at a tag:
 
    ```sh
-   pnpm add github:lensvault/ui#v0.9.0
+   pnpm add github:lensvault/ui#v0.10.0
    ```
 
-   (`npm install github:lensvault/ui#v0.9.0` works the same way.)
+   (`npm install github:lensvault/ui#v0.10.0` works the same way.)
 
 2. Define the site's theme. A missing token is a type error:
 
@@ -143,7 +143,8 @@ import { Table } from "@lensvault/ui";
 - A table with expandable rows is one tab stop. ↑ and ↓ (and Home and End) move between rows, → expands, ← collapses or goes to the parent, Enter or Space toggles; when ← or → has nothing to do, it scrolls the table sideways. The controls of the focused row (links, buttons, fields, `summary`, editable text) come next in the tab order; those in other rows are taken out of it, including ones added later.
 - A table with expandable rows is a treegrid to screen readers: each row says its level, its place among its siblings and whether it is expanded, and the table describes the arrow keys. A table without them stays a plain table.
 - The server's HTML has every row expanded. With JavaScript on, CSS hides the children until their row is expanded, so it hydrates collapsed; without it, every row shows, the carets are hidden and the table is a plain table.
-- A table wider than its box scrolls inside it, with a fade at the cut edge and a visible scrollbar. The first column stays put, at most 70% of the box. A table never scrolls vertically inside itself: the page scrolls past every row and the header scrolls away with them. When the table is the page's focus, make it one long table; when it isn't and shouldn't take much room, show a fixed number of rows and page with buttons (`Pagination`).
+- A table wider than its box scrolls inside it, with a fade at the cut edge and a visible scrollbar. The first column stays put, at most 70% of the box. A table never scrolls vertically inside itself: the page scrolls past every row, and the header scrolls away with them unless `stickyHeader` keeps it. When the table is the page's focus, make it one long table; when it isn't and shouldn't take much room, show a fixed number of rows and page with buttons (`Pagination`).
+- `stickyHeader` keeps the column headings in view as the page scrolls past a long table. Set `--table-heading-top` on a parent to the height of anything already stuck above them, and give the page a `scroll-padding-top` that covers both, so a focused row isn't hidden behind them. Anything stuck above the table needs a `z-index` above 2, the headings' own. The headings start sticking once JavaScript has run and measured that the table fits; one too wide for its box scrolls sideways instead, without sticky headings. Rows stacked as cards in a narrow window have no headings to stick. Any box around the table that hides or scrolls its overflow holds the headings, so they scroll away with the page. A `Card` is one, and sets `--table-heading-top` to 0 so they stay above the first row; do the same on such a box of your own.
 - In a window narrower than 600px, rows stack as cards, each cell labelled with its column header, and children sit inside their parent's card. A header that isn't a string needs a `label` on its column for this.
 - Fades and sticky cells are painted in `--table-bg`, which is `bg` by default, `surface` inside a `Card` and `raised` inside a `Popover` or `Notice`. Other cells are transparent. Set it on a parent for any other background.
 - `className` goes on the box around the table. This is a breaking change: in 0.4.1 and earlier it went on the `<table>`, so a site that styled the table through it has to move those styles.

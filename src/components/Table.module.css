@@ -6,6 +6,10 @@
   overflow-x: auto;
 }
 
+.frame:not([data-fits]) > .scroller {
+  --table-heading-top: 0;
+}
+
 @supports not selector(::-webkit-scrollbar) {
   .scroller {
     scrollbar-color: var(--lv-muted) transparent;
@@ -77,6 +81,25 @@
   background: linear-gradient(to right, var(--table-bg, var(--lv-bg)), transparent);
   content: "";
   pointer-events: none;
+}
+
+/* A box that scrolls sideways would hold the headings, so it stops being one, but only once
+   Table.tsx has measured that the table fits: a wider one would spill out of the page. */
+@media (width >= 600px) {
+  .stickyHeader[data-fits] > .scroller {
+    overflow-x: visible;
+  }
+
+  .stickyHeader[data-fits] > .scroller > .table > thead > tr > th {
+    position: sticky;
+    top: var(--table-heading-top, 0);
+    z-index: 2;
+    background: var(--table-bg, var(--lv-bg));
+  }
+
+  .stickyHeader[data-fits] > .scroller > .table > * > tr > :first-child {
+    left: auto;
+  }
 }
 
 .lead {
