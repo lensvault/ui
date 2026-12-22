@@ -13,6 +13,8 @@ const componentVariables = new Set([
   "--arrow-size",
   "--columns-min",
   "--table-bg",
+  "--pagination-numbers",
+  "--pagination-compact",
   "--table-box-width",
   "--table-scrollbar-width",
   "--table-scrollbar-height",

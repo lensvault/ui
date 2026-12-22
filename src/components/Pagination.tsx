@@ -3,6 +3,7 @@ import { cx } from "./cx.js";
 import { isExternalHref } from "./is-external-href.js";
 import { Link } from "./Link.js";
 import s from "./Pagination.module.css";
+import { shortPageNumbers } from "./short-page-numbers.js";
 import t from "./text.module.css";
 
 export interface PaginationNoScriptLinks {
@@ -14,6 +15,7 @@ export interface PaginationProps {
   pageCount: number;
   currentPage: number;
   hasMore: boolean;
+  numbers?: "all" | "short";
   onChange: (page: number) => void;
   onLoadMore: () => boolean | Promise<boolean>;
   label?: string;
@@ -79,6 +81,7 @@ export function Pagination({
   pageCount,
   currentPage,
   hasMore,
+  numbers = "all",
   onChange,
   onLoadMore,
   label = "Pages",
@@ -86,6 +89,7 @@ export function Pagination({
   className,
 }: PaginationProps) {
   const hydrated = useHydrated();
+  const short = numbers === "short" && !hasMore;
   const [{ loading: pendingLoad, moving }, dispatch] = useReducer(loadReducer, {});
   const loadIdRef = useRef(0);
   const onChangeRef = useRef(onChange);
@@ -111,7 +115,7 @@ export function Pagination({
 
   if (noScript && !hydrated) {
     return (
-      <nav aria-label={label} className={cx(s.pagination, t.text, className)}>
+      <nav aria-label={label} className={cx(s.pagination, short && s.tall, t.text, className)}>
         {noScript.newerHref !== undefined && (
           <Link href={noScript.newerHref} rel={relFor("prev", noScript.newerHref)}>
             Newer
@@ -128,9 +132,13 @@ export function Pagination({
 
   const loadingPage = pendingLoad?.page;
   const loading = loadingPage !== undefined;
-  const onFirst = currentPage <= 1;
   const onLast = currentPage >= pageCount;
+  const nearestPage = Math.min(Math.max(currentPage, 1), pageCount);
+  const stepBackFrom = short ? nearestPage : currentPage;
+  const onFirst = stepBackFrom <= 1;
   const nextUnavailable = onLast && (!hasMore || loading);
+
+  const slots = short ? shortPageNumbers(pageCount, currentPage) : pageNumbers(pageCount);
 
   const loadMore = () => {
     loadIdRef.current += 1;
@@ -166,27 +174,39 @@ export function Pagination({
             aria-label="Previous page"
             aria-disabled={onFirst}
             onClick={() => {
-              if (!onFirst) onChange(currentPage - 1);
+              if (!onFirst) onChange(stepBackFrom - 1);
             }}
           >
             <span aria-hidden="true">‹</span>
           </button>
         </li>
-        {pageNumbers(pageCount).map((page) => (
-          <li key={page}>
-            <button
-              type="button"
-              className={s.page}
-              aria-label={`Page ${String(page)}`}
-              aria-current={page === currentPage ? "page" : undefined}
-              onClick={() => {
-                if (page !== currentPage) onChange(page);
-              }}
-            >
-              {page}
-            </button>
+        {slots.map((slot, index) =>
+          slot === "gap" ? (
+            <li key={index === 1 ? "gap-start" : "gap-end"} aria-hidden="true" className={s.gap}>
+              …
+            </li>
+          ) : (
+            <li key={slot} className={short ? s.number : undefined}>
+              <button
+                type="button"
+                className={s.page}
+                aria-label={`Page ${String(slot)}`}
+                aria-current={slot === currentPage ? "page" : undefined}
+                onClick={() => {
+                  if (slot !== currentPage) onChange(slot);
+                }}
+              >
+                {slot}
+              </button>
+            </li>
+          ),
+        )}
+        {short && pageCount > 0 && (
+          <li className={s.compact}>
+            <span className={s.unseen}>Page </span>
+            {nearestPage} of {pageCount}
           </li>
-        ))}
+        )}
         {(hasMore || loading) && (
           <li aria-hidden="true" className={cx(s.more, loading && s.loading)}>
             {loading ? "" : "…"}
