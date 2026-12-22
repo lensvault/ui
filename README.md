@@ -76,6 +76,8 @@ Links navigate and buttons act. `Button` comes in four kinds, and none of them i
 | `link`             | Bold text, no box, underlined on hover           | Minor actions and actions in table rows; it adds no height to the row       |
 | `icon`             | The icon only; `label` names it and is a tooltip | Common, obvious actions only: close, previous and next, the watch eye, copy |
 
+`FilePicker`'s button is Primary; pass `variant="normal"` when the page or modal has another main action.
+
 ```tsx
 <Button variant="icon" label="Copy short link" onClick={copy}>
   <CopyIcon aria-hidden="true" />
