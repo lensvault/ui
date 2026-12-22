@@ -24,6 +24,7 @@ export interface TableProps<T> {
   rowKey: (item: T) => string;
   columns: readonly TableColumn<T>[];
   caption?: ReactNode;
+  stickyHeader?: boolean;
   className?: string;
   childItems?: (item: T) => readonly T[];
   expandLabel?: (item: T, children: readonly T[]) => string;
@@ -136,6 +137,7 @@ export function Table<T>({
   rowKey,
   columns,
   caption,
+  stickyHeader = false,
   className,
   childItems,
   expandLabel = defaultExpandLabel,
@@ -299,7 +301,7 @@ export function Table<T>({
   };
 
   return (
-    <div ref={frameRef} className={cx(s.frame, className)}>
+    <div ref={frameRef} className={cx(s.frame, stickyHeader && s.stickyHeader, className)}>
       <div ref={scrollerRef} className={s.scroller}>
         <table
           className={cx(t.text, s.table)}

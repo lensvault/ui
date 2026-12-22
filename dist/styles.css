@@ -955,6 +955,27 @@
   pointer-events: none;
 }
 
+@media (width >= 600px) {
+  .lv-Table-stickyHeader th {
+    position: sticky;
+    top: var(--table-heading-top, 0);
+    z-index: 2;
+    background: var(--table-bg, var(--lv-bg));
+  }
+
+  .lv-Table-stickyHeader th:first-child {
+    z-index: 3;
+  }
+}
+
+/* A box that scrolls sideways would hold the headings, so it stops being one while the table fits.
+   A table too wide for it scrolls as usual, without sticky headings. */
+@media (scripting: enabled) and (width >= 600px) {
+  .lv-Table-stickyHeader:not([data-cut-start], [data-cut-end]) .lv-Table-scroller {
+    overflow-x: clip;
+  }
+}
+
 .lv-Table-lead {
   display: flex;
   align-items: flex-start;

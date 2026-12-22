@@ -146,6 +146,29 @@ const offerTable = (
 const bodyRows = () => screen.getAllByRole("row").slice(1);
 const rowStores = () => bodyRows().map((row) => within(row).getAllByRole("link")[0]?.textContent);
 
+describe("Table with a sticky header", () => {
+  const table = (stickyHeader?: boolean) => (
+    <Table
+      caption="Lenses"
+      items={[{ name: "Art 50mm" }]}
+      rowKey={({ name }) => name}
+      columns={[{ id: "name", header: "Name", cell: ({ name }) => name }]}
+      {...(stickyHeader === undefined ? {} : { stickyHeader })}
+    />
+  );
+  const boxClass = () => screen.getByRole("table").parentElement?.parentElement?.className;
+
+  it("marks its box only when asked, so other tables stay as they were", () => {
+    const { rerender } = render(table());
+    const plain = boxClass();
+    expect(plain).not.toMatch(/sticky/i);
+    rerender(table(false));
+    expect(boxClass()).toBe(plain);
+    rerender(table(true));
+    expect(boxClass()).toMatch(/stickyHeader/);
+  });
+});
+
 describe("Table with expandable rows", () => {
   it("starts collapsed and shows a parent's children under it when its caret is pressed", async () => {
     const user = userEvent.setup();

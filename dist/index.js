@@ -1400,6 +1400,7 @@ var Table_module_default = {
 	frame: "lv-Table-frame",
 	scroller: "lv-Table-scroller",
 	table: "lv-Table-table",
+	stickyHeader: "lv-Table-stickyHeader",
 	lead: "lv-Table-lead",
 	caret: "lv-Table-caret",
 	caretSpace: "lv-Table-caretSpace",
@@ -1490,7 +1491,7 @@ function keepOneTabStop(body, isActive) {
 		}
 	}
 }
-function Table({ items, rowKey, columns, caption, className, childItems, expandLabel = defaultExpandLabel }) {
+function Table({ items, rowKey, columns, caption, stickyHeader = false, className, childItems, expandLabel = defaultExpandLabel }) {
 	const hydrated = useHydrated();
 	const [expanded, setExpanded] = useState(() => /* @__PURE__ */ new Set());
 	const [chosenKey, setChosenKey] = useState();
@@ -1629,7 +1630,7 @@ function Table({ items, rowKey, columns, caption, className, childItems, expandL
 	};
 	return /* @__PURE__ */ jsxs("div", {
 		ref: frameRef,
-		className: cx(Table_module_default.frame, className),
+		className: cx(Table_module_default.frame, stickyHeader && Table_module_default.stickyHeader, className),
 		children: [
 			/* @__PURE__ */ jsx("div", {
 				ref: scrollerRef,
