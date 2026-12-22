@@ -1032,11 +1032,41 @@ var Pagination_module_default = {
 	list: "lv-Pagination-list",
 	arrow: "lv-Pagination-arrow",
 	page: "lv-Pagination-page",
+	tall: "lv-Pagination-tall",
+	number: "lv-Pagination-number",
+	gap: "lv-Pagination-gap",
+	compact: "lv-Pagination-compact",
 	more: "lv-Pagination-more",
 	loading: "lv-Pagination-loading",
 	spin: "lv-Pagination-spin",
-	status: "lv-Pagination-status"
+	unseen: "lv-Pagination-unseen"
 };
+// src/components/short-page-numbers.ts
+var mostSlots = 9;
+var slotsAtAnEnd = 7;
+var slotsEachSide = 2;
+var range = (first, last) => Array.from({ length: last - first + 1 }, (_, index) => first + index);
+function shortPageNumbers(pageCount, currentPage) {
+	if (pageCount <= mostSlots) return range(1, pageCount);
+	if (currentPage <= 5) return [
+		...range(1, slotsAtAnEnd),
+		"gap",
+		pageCount
+	];
+	const firstAtEnd = pageCount - slotsAtAnEnd + 1;
+	if (currentPage >= firstAtEnd + slotsEachSide) return [
+		1,
+		"gap",
+		...range(firstAtEnd, pageCount)
+	];
+	return [
+		1,
+		"gap",
+		...range(currentPage - slotsEachSide, currentPage + slotsEachSide),
+		"gap",
+		pageCount
+	];
+}
 // src/components/Pagination.tsx
 var noSubscription$1 = () => () => void 0;
 var useHydrated$1 = () => useSyncExternalStore(noSubscription$1, () => true, () => false);
@@ -1059,8 +1089,9 @@ var reportFailure = (error) => {
 	});
 };
 var pageNumbers = (count) => Array.from({ length: count }, (_, index) => index + 1);
-function Pagination({ pageCount, currentPage, hasMore, onChange, onLoadMore, label = "Pages", noScript, className }) {
+function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange, onLoadMore, label = "Pages", noScript, className }) {
 	const hydrated = useHydrated$1();
+	const short = numbers === "short" && !hasMore;
 	const [{ loading: pendingLoad, moving }, dispatch] = useReducer(loadReducer, {});
 	const loadIdRef = useRef(0);
 	const onChangeRef = useRef(onChange);
@@ -1075,7 +1106,7 @@ function Pagination({ pageCount, currentPage, hasMore, onChange, onLoadMore, lab
 	}, [moveReady]);
 	if (noScript && !hydrated) return /* @__PURE__ */ jsxs("nav", {
 		"aria-label": label,
-		className: cx(Pagination_module_default.pagination, text_module_default.text, className),
+		className: cx(Pagination_module_default.pagination, short && Pagination_module_default.tall, text_module_default.text, className),
 		children: [noScript.newerHref !== void 0 && /* @__PURE__ */ jsx(Link, {
 			href: noScript.newerHref,
 			rel: relFor("prev", noScript.newerHref),
@@ -1091,6 +1122,7 @@ function Pagination({ pageCount, currentPage, hasMore, onChange, onLoadMore, lab
 	const onFirst = currentPage <= 1;
 	const onLast = currentPage >= pageCount;
 	const nextUnavailable = onLast && (!hasMore || loading);
+	const slots = short ? shortPageNumbers(pageCount, currentPage) : pageNumbers(pageCount);
 	const loadMore = () => {
 		loadIdRef.current += 1;
 		const id = loadIdRef.current;
@@ -1143,16 +1175,35 @@ function Pagination({ pageCount, currentPage, hasMore, onChange, onLoadMore, lab
 						children: "‹"
 					})
 				}) }),
-				pageNumbers(pageCount).map((page) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx("button", {
-					type: "button",
-					className: Pagination_module_default.page,
-					"aria-label": `Page ${String(page)}`,
-					"aria-current": page === currentPage ? "page" : void 0,
-					onClick: () => {
-						if (page !== currentPage) onChange(page);
-					},
-					children: page
-				}) }, page)),
+				slots.map((slot, index) => slot === "gap" ? /* @__PURE__ */ jsx("li", {
+					"aria-hidden": "true",
+					className: Pagination_module_default.gap,
+					children: "…"
+				}, index === 1 ? "gap-start" : "gap-end") : /* @__PURE__ */ jsx("li", {
+					className: cx(short && Pagination_module_default.number),
+					children: /* @__PURE__ */ jsx("button", {
+						type: "button",
+						className: Pagination_module_default.page,
+						"aria-label": `Page ${String(slot)}`,
+						"aria-current": slot === currentPage ? "page" : void 0,
+						onClick: () => {
+							if (slot !== currentPage) onChange(slot);
+						},
+						children: slot
+					})
+				}, slot)),
+				short && /* @__PURE__ */ jsxs("li", {
+					className: Pagination_module_default.compact,
+					children: [
+						/* @__PURE__ */ jsx("span", {
+							className: Pagination_module_default.unseen,
+							children: "Page "
+						}),
+						currentPage,
+						" of ",
+						pageCount
+					]
+				}),
 				(hasMore || loading) && /* @__PURE__ */ jsx("li", {
 					"aria-hidden": "true",
 					className: cx(Pagination_module_default.more, loading && Pagination_module_default.loading),
@@ -1173,7 +1224,7 @@ function Pagination({ pageCount, currentPage, hasMore, onChange, onLoadMore, lab
 			]
 		}), /* @__PURE__ */ jsx("span", {
 			role: "status",
-			className: Pagination_module_default.status,
+			className: Pagination_module_default.unseen,
 			children: loadingPage === void 0 ? "" : `Loading page ${String(loadingPage)}`
 		})]
 	});

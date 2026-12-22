@@ -101,6 +101,61 @@ describe("Pagination", () => {
     expect(previous).toHaveFocus();
   });
 
+  describe("with short numbers", () => {
+    const short = (props: Partial<PaginationProps> = {}) => (
+      <Pagination
+        label="Lens pages"
+        pageCount={23}
+        currentPage={6}
+        hasMore={false}
+        numbers="short"
+        onChange={vi.fn()}
+        onLoadMore={vi.fn()}
+        {...props}
+      />
+    );
+    const compactForm = () => screen.getByText(/ of 23$/);
+
+    it("leaves out the middle, with gaps that aren't buttons", () => {
+      render(short());
+      expect(pageButtons()).toEqual(["1", "4", "5", "6", "7", "8", "23"]);
+      expect(screen.getAllByText("…")).toHaveLength(2);
+      for (const gap of screen.getAllByText("…"))
+        expect(gap).toHaveAttribute("aria-hidden", "true");
+    });
+
+    it("goes to the page pressed and keeps focus on it as the numbers move", async () => {
+      const onChange = vi.fn();
+      const { rerender } = render(short({ onChange }));
+      await userEvent.click(screen.getByRole("button", { name: "Page 8" }));
+      expect(onChange).toHaveBeenCalledWith(8);
+      rerender(short({ onChange, currentPage: 8 }));
+      expect(pageButtons()).toEqual(["1", "6", "7", "8", "9", "10", "23"]);
+      expect(screen.getByRole("button", { name: "Page 8" })).toHaveFocus();
+    });
+
+    it("holds the compact form out of sight until the site shows it", () => {
+      render(short());
+      expect(compactForm()).toHaveTextContent("Page 6 of 23");
+      expect(getComputedStyle(compactForm()).display).toBe("none");
+    });
+
+    it("swaps the forms where the site sets the variables", () => {
+      const { container } = render(short());
+      container.style.setProperty("--pagination-numbers", "none");
+      container.style.setProperty("--pagination-compact", "block");
+      expect(getComputedStyle(compactForm()).display).toBe("block");
+      expect(screen.queryByRole("button", { name: "Page 6" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Next page" })).toBeInTheDocument();
+    });
+
+    it("shows every loaded page and no compact form while there may be more", () => {
+      render(short({ hasMore: true, pageCount: 12 }));
+      expect(pageButtons()).toHaveLength(12);
+      expect(screen.queryByText(/ of 12$/)).not.toBeInTheDocument();
+    });
+  });
+
   it("loads one more page from the last one and moves to it, keeping the numbers already shown", async () => {
     const user = userEvent.setup();
     render(<Runs totalPages={3} />);

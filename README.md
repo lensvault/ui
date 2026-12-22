@@ -9,10 +9,10 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 1. Install it at a tag:
 
    ```sh
-   pnpm add github:lensvault/ui#v0.8.0
+   pnpm add github:lensvault/ui#v0.9.0
    ```
 
-   (`npm install github:lensvault/ui#v0.8.0` works the same way.)
+   (`npm install github:lensvault/ui#v0.9.0` works the same way.)
 
 2. Define the site's theme. A missing token is a type error:
 
@@ -172,6 +172,7 @@ import { Pagination } from "@lensvault/ui";
 - The site holds the pages and the current page. The numbers and ‹ call `onChange` with a loaded page; so does › before the last loaded page.
 - On the last loaded page, › calls `onLoadMore`, which may be async. Resolve to `true` when a page was added: the component then moves to it, unless the visitor picked another page while it loaded. While it loads, a spinner replaces the ellipsis, › ignores clicks and a screen reader hears "Loading page 4"; the numbers still work. A rejection leaves the page as it was, so catch and show errors in `onLoadMore`.
 - Once `hasMore` is false, the ellipsis goes and › is disabled on the last page. Numbers never shift during a visit: page 1 is whatever loaded first.
+- When the number of pages is known, `numbers="short"` with `hasMore={false}` keeps the line the same length: ‹ 1 … 4 5 6 7 8 … 23 ›. It also holds a compact form, ‹ 6 of 23 ›, hidden until a site shows it instead, at the width that suits its page: `--pagination-numbers: none; --pagination-compact: block` on the pager or a parent. While `hasMore` is true, `numbers` changes nothing.
 - It is a `nav` named by `label` (default "Pages"), with `aria-current="page"` on the current number. Disabled arrows keep their focus.
 - With `noScript`, the server's HTML has plain Newer and Older links to the given hrefs instead (each left out when its href is), swapped for the numbers once JavaScript runs. Without it, the server renders the numbers.
 - It sits under a `Table` or anything else; `className` goes on the `nav`.
