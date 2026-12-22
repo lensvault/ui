@@ -1039,6 +1039,7 @@ var Pagination_module_default = {
 	more: "lv-Pagination-more",
 	loading: "lv-Pagination-loading",
 	spin: "lv-Pagination-spin",
+	status: "lv-Pagination-status",
 	unseen: "lv-Pagination-unseen"
 };
 // src/components/short-page-numbers.ts
@@ -1180,7 +1181,7 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 					className: Pagination_module_default.gap,
 					children: "…"
 				}, index === 1 ? "gap-start" : "gap-end") : /* @__PURE__ */ jsx("li", {
-					className: cx(short && Pagination_module_default.number),
+					className: short ? Pagination_module_default.number : void 0,
 					children: /* @__PURE__ */ jsx("button", {
 						type: "button",
 						className: Pagination_module_default.page,
@@ -1224,7 +1225,7 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 			]
 		}), /* @__PURE__ */ jsx("span", {
 			role: "status",
-			className: Pagination_module_default.unseen,
+			className: Pagination_module_default.status,
 			children: loadingPage === void 0 ? "" : `Loading page ${String(loadingPage)}`
 		})]
 	});

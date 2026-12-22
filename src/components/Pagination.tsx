@@ -184,7 +184,7 @@ export function Pagination({
               …
             </li>
           ) : (
-            <li key={slot} className={cx(short && s.number)}>
+            <li key={slot} className={short ? s.number : undefined}>
               <button
                 type="button"
                 className={s.page}
@@ -223,7 +223,7 @@ export function Pagination({
           </button>
         </li>
       </ul>
-      <span role="status" className={s.unseen}>
+      <span role="status" className={s.status}>
         {loadingPage === undefined ? "" : `Loading page ${String(loadingPage)}`}
       </span>
     </nav>

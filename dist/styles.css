@@ -684,6 +684,7 @@
   animation: lv-Pagination-spin 0.8s linear infinite;
 }
 
+.lv-Pagination-status,
 .lv-Pagination-unseen {
   position: absolute;
   width: 1px;
