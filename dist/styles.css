@@ -140,6 +140,7 @@
 }
 .lv-Card-card {
   --table-bg: var(--lv-surface);
+  --table-heading-top: 0;
 
   display: flex;
   flex-direction: column;
@@ -722,6 +723,7 @@
 
 .lv-Popover-panel {
   --table-bg: var(--lv-raised);
+  --table-heading-top: 0;
 
   position: fixed;
   z-index: 50;
@@ -881,6 +883,10 @@
 
 .lv-Table-scroller {
   overflow-x: auto;
+}
+
+.lv-Table-frame:not([data-fits]) > .lv-Table-scroller {
+  --table-heading-top: 0;
 }
 
 @supports not selector(::-webkit-scrollbar) {

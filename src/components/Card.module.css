@@ -1,5 +1,6 @@
 .card {
   --table-bg: var(--lv-surface);
+  --table-heading-top: 0;
 
   display: flex;
   flex-direction: column;

@@ -26,6 +26,6 @@ describe("Table.module.css", () => {
     expect(clipped).toBe(".stickyHeader[data-fits] > .scroller");
     expect(stuck).toBe(`${clipped ?? ""} > .table > thead > tr > th`);
     expect(selectorsOf("position: sticky;")).toEqual([stuck]);
-    expect(css.match(/overflow-x: clip;|--table-heading-top|\.stickyHeader/g)).toHaveLength(4);
+    expect(css.match(/overflow-x: clip;|var\(--table-heading-top|\.stickyHeader/g)).toHaveLength(4);
   });
 });

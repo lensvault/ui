@@ -44,4 +44,14 @@ describe("Card", () => {
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
     expect(container.querySelectorAll("section > div")).toHaveLength(1);
   });
+
+  it("doesn't pass on the space for a page's stuck bar, as it holds a Table's headings itself", () => {
+    render(
+      <div ref={(parent) => parent?.style.setProperty("--table-heading-top", "60px")}>
+        <Card>Body</Card>
+      </div>,
+    );
+    const inherited = getComputedStyle(screen.getByText("Body"));
+    expect(inherited.getPropertyValue("--table-heading-top").trim()).toBe("0");
+  });
 });

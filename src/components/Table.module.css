@@ -6,6 +6,10 @@
   overflow-x: auto;
 }
 
+.frame:not([data-fits]) > .scroller {
+  --table-heading-top: 0;
+}
+
 @supports not selector(::-webkit-scrollbar) {
   .scroller {
     scrollbar-color: var(--lv-muted) transparent;

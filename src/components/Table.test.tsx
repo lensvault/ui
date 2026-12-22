@@ -214,6 +214,22 @@ describe("Table with a sticky header", () => {
       expect(frame()).toHaveAttribute("data-fits");
     });
 
+    it("drops the space for a page's stuck bar inside boxes that hold the headings", () => {
+      stubObserver();
+      stubBox(800, 1200);
+      const headingTop = (element: Element | null | undefined) =>
+        element && getComputedStyle(element).getPropertyValue("--table-heading-top").trim();
+      const { container } = render(
+        <div ref={(parent) => parent?.style.setProperty("--table-heading-top", "60px")}>
+          {table(true)}
+        </div>,
+      );
+      const scroller = () => container.querySelector("table")?.parentElement;
+      expect(headingTop(scroller())).toBe("0");
+      resizeTo(800, 800);
+      expect(headingTop(scroller())).toBe("60px");
+    });
+
     it("never marks a table without a sticky header, and unmarks one that stops being sticky", () => {
       stubObserver();
       stubBox(800, 800);
