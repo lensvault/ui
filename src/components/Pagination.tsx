@@ -134,6 +134,7 @@ export function Pagination({
   const loading = loadingPage !== undefined;
   const onFirst = currentPage <= 1;
   const onLast = currentPage >= pageCount;
+  const nearestPage = Math.min(Math.max(currentPage, 1), pageCount);
   const nextUnavailable = onLast && (!hasMore || loading);
 
   const slots = short ? shortPageNumbers(pageCount, currentPage) : pageNumbers(pageCount);
@@ -199,10 +200,10 @@ export function Pagination({
             </li>
           ),
         )}
-        {short && (
+        {short && pageCount > 0 && (
           <li className={s.compact}>
             <span className={s.unseen}>Page </span>
-            {currentPage} of {pageCount}
+            {nearestPage} of {pageCount}
           </li>
         )}
         {(hasMore || loading) && (

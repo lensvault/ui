@@ -1122,6 +1122,7 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 	const loading = loadingPage !== void 0;
 	const onFirst = currentPage <= 1;
 	const onLast = currentPage >= pageCount;
+	const nearestPage = Math.min(Math.max(currentPage, 1), pageCount);
 	const nextUnavailable = onLast && (!hasMore || loading);
 	const slots = short ? shortPageNumbers(pageCount, currentPage) : pageNumbers(pageCount);
 	const loadMore = () => {
@@ -1193,14 +1194,14 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 						children: slot
 					})
 				}, slot)),
-				short && /* @__PURE__ */ jsxs("li", {
+				short && pageCount > 0 && /* @__PURE__ */ jsxs("li", {
 					className: Pagination_module_default.compact,
 					children: [
 						/* @__PURE__ */ jsx("span", {
 							className: Pagination_module_default.unseen,
 							children: "Page "
 						}),
-						currentPage,
+						nearestPage,
 						" of ",
 						pageCount
 					]

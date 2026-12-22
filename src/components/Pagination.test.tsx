@@ -166,6 +166,19 @@ describe("Pagination", () => {
       expect(getComputedStyle(compactForm()).display).toBe("none");
     });
 
+    it.each([
+      [99, "Page 23 of 23"],
+      [0, "Page 1 of 23"],
+    ])("names the nearest real page in the compact form on page %i", (currentPage, text) => {
+      render(short({ currentPage }));
+      expect(compactForm()).toHaveTextContent(text);
+    });
+
+    it("has no compact form when there are no pages", () => {
+      render(short({ pageCount: 0, currentPage: 1 }));
+      expect(screen.queryByText(/ of 0$/)).not.toBeInTheDocument();
+    });
+
     it("swaps the forms where the site sets the variables", () => {
       const { container } = render(short());
       container.style.setProperty("--pagination-numbers", "none");
