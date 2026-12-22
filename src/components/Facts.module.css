@@ -2,6 +2,7 @@
   display: grid;
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
   gap: var(--lv-gap-xs) var(--lv-gap-m);
+  align-items: baseline;
   margin: 0;
 }
 
