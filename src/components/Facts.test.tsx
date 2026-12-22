@@ -33,6 +33,11 @@ describe("Facts", () => {
     expect(screen.getByText("4549292")).not.toBeVisible();
   });
 
+  it("lets a name wider than its column break rather than cover the value", () => {
+    render(<Facts facts={[{ name: "Objektivbajonettanschluss", value: "Canon RF" }]} />);
+    expect(getComputedStyle(screen.getByRole("term")).overflowWrap).toBe("anywhere");
+  });
+
   it("lists facts that share a name without a key clash", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     render(
