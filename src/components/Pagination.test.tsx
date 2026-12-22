@@ -5,6 +5,8 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Pagination, type PaginationProps } from "./Pagination.js";
+import s from "./Pagination.module.css";
+import t from "./text.module.css";
 
 const pageButtons = () =>
   within(screen.getByRole("list"))
@@ -101,6 +103,23 @@ describe("Pagination", () => {
     expect(previous).toHaveFocus();
   });
 
+  it("shows every number, with no class on its list items, unless told to shorten them", () => {
+    render(
+      <Pagination
+        pageCount={12}
+        currentPage={6}
+        hasMore={false}
+        onChange={vi.fn()}
+        onLoadMore={vi.fn()}
+      />,
+    );
+    expect(pageButtons()).toEqual(Array.from({ length: 12 }, (_, index) => String(index + 1)));
+    for (const item of screen.getAllByRole("listitem")) expect(item).not.toHaveAttribute("class");
+    expect(screen.queryByText("…")).not.toBeInTheDocument();
+    expect(screen.queryByText(/ of 12$/)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveAttribute("class", s.status);
+  });
+
   describe("with short numbers", () => {
     const short = (props: Partial<PaginationProps> = {}) => (
       <Pagination
@@ -124,6 +143,13 @@ describe("Pagination", () => {
         expect(gap).toHaveAttribute("aria-hidden", "true");
     });
 
+    it("marks only the current page", () => {
+      render(short());
+      expect(screen.getAllByRole("button", { current: "page" })).toEqual([
+        screen.getByRole("button", { name: "Page 6" }),
+      ]);
+    });
+
     it("goes to the page pressed and keeps focus on it as the numbers move", async () => {
       const onChange = vi.fn();
       const { rerender } = render(short({ onChange }));
@@ -140,14 +166,56 @@ describe("Pagination", () => {
       expect(getComputedStyle(compactForm()).display).toBe("none");
     });
 
+    it.each([
+      [99, "Page 23 of 23"],
+      [0, "Page 1 of 23"],
+    ])("names the nearest real page in the compact form on page %i", (currentPage, text) => {
+      render(short({ currentPage }));
+      expect(compactForm()).toHaveTextContent(text);
+    });
+
+    it.each([
+      { numbers: "short", previous: 22 },
+      { numbers: "all", previous: 98 },
+    ] as const)(
+      "steps back from page 99 of 23 to $previous with $numbers numbers",
+      async ({ numbers, previous }) => {
+        const onChange = vi.fn();
+        render(short({ numbers, currentPage: 99, onChange }));
+        await userEvent.click(screen.getByRole("button", { name: "Previous page" }));
+        expect(onChange).toHaveBeenCalledExactlyOnceWith(previous);
+      },
+    );
+
+    it("has no compact form when there are no pages", () => {
+      render(short({ pageCount: 0, currentPage: 1 }));
+      expect(screen.queryByText(/ of 0$/)).not.toBeInTheDocument();
+    });
+
     it("swaps the forms where the site sets the variables", () => {
       const { container } = render(short());
       container.style.setProperty("--pagination-numbers", "none");
       container.style.setProperty("--pagination-compact", "block");
       expect(getComputedStyle(compactForm()).display).toBe("block");
       expect(screen.queryByRole("button", { name: "Page 6" })).not.toBeInTheDocument();
+      for (const gap of screen.getAllByText("…")) expect(gap).not.toBeVisible();
       expect(screen.getByRole("button", { name: "Next page" })).toBeInTheDocument();
     });
+
+    it.each([
+      { numbers: "short", classes: [s.pagination, s.tall, t.text] },
+      { numbers: "all", classes: [s.pagination, t.text] },
+    ] as const)(
+      "keeps the no-JavaScript links as tall as the pager for short numbers only ($numbers)",
+      ({ numbers, classes }) => {
+        const container = document.createElement("div");
+        container.innerHTML = renderToString(short({ numbers, noScript: { olderHref: "/b" } }));
+        expect(within(container).getByRole("navigation")).toHaveAttribute(
+          "class",
+          classes.join(" "),
+        );
+      },
+    );
 
     it("shows every loaded page and no compact form while there may be more", () => {
       render(short({ hasMore: true, pageCount: 12 }));

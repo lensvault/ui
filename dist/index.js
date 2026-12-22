@@ -1039,6 +1039,7 @@ var Pagination_module_default = {
 	more: "lv-Pagination-more",
 	loading: "lv-Pagination-loading",
 	spin: "lv-Pagination-spin",
+	status: "lv-Pagination-status",
 	unseen: "lv-Pagination-unseen"
 };
 // src/components/short-page-numbers.ts
@@ -1119,8 +1120,10 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 	});
 	const loadingPage = pendingLoad?.page;
 	const loading = loadingPage !== void 0;
-	const onFirst = currentPage <= 1;
 	const onLast = currentPage >= pageCount;
+	const nearestPage = Math.min(Math.max(currentPage, 1), pageCount);
+	const stepBackFrom = short ? nearestPage : currentPage;
+	const onFirst = stepBackFrom <= 1;
 	const nextUnavailable = onLast && (!hasMore || loading);
 	const slots = short ? shortPageNumbers(pageCount, currentPage) : pageNumbers(pageCount);
 	const loadMore = () => {
@@ -1168,7 +1171,7 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 					"aria-label": "Previous page",
 					"aria-disabled": onFirst,
 					onClick: () => {
-						if (!onFirst) onChange(currentPage - 1);
+						if (!onFirst) onChange(stepBackFrom - 1);
 					},
 					children: /* @__PURE__ */ jsx("span", {
 						"aria-hidden": "true",
@@ -1180,7 +1183,7 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 					className: Pagination_module_default.gap,
 					children: "…"
 				}, index === 1 ? "gap-start" : "gap-end") : /* @__PURE__ */ jsx("li", {
-					className: cx(short && Pagination_module_default.number),
+					className: short ? Pagination_module_default.number : void 0,
 					children: /* @__PURE__ */ jsx("button", {
 						type: "button",
 						className: Pagination_module_default.page,
@@ -1192,14 +1195,14 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 						children: slot
 					})
 				}, slot)),
-				short && /* @__PURE__ */ jsxs("li", {
+				short && pageCount > 0 && /* @__PURE__ */ jsxs("li", {
 					className: Pagination_module_default.compact,
 					children: [
 						/* @__PURE__ */ jsx("span", {
 							className: Pagination_module_default.unseen,
 							children: "Page "
 						}),
-						currentPage,
+						nearestPage,
 						" of ",
 						pageCount
 					]
@@ -1224,7 +1227,7 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 			]
 		}), /* @__PURE__ */ jsx("span", {
 			role: "status",
-			className: Pagination_module_default.unseen,
+			className: Pagination_module_default.status,
 			children: loadingPage === void 0 ? "" : `Loading page ${String(loadingPage)}`
 		})]
 	});

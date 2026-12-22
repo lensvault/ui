@@ -149,7 +149,7 @@ import { Table } from "@lensvault/ui";
 - Fades and sticky cells are painted in `--table-bg`, which is `bg` by default, `surface` inside a `Card` and `raised` inside a `Popover` or `Notice`. Other cells are transparent. Set it on a parent for any other background.
 - `className` goes on the box around the table. This is a breaking change: in 0.4.1 and earlier it went on the `<table>`, so a site that styled the table through it has to move those styles.
 
-`Pagination` steps through a list whose length isn't known, such as a feed read newest first with an "older than" key. It shows ‹ 1 2 3 … ›, with a number only for each page already loaded:
+`Pagination` steps through a list a page at a time, whether or not its length is known. For a list of unknown length, such as a feed read newest first with an "older than" key, it shows ‹ 1 2 3 … ›, with a number only for each page already loaded:
 
 ```tsx
 import { Pagination } from "@lensvault/ui";
@@ -172,8 +172,8 @@ import { Pagination } from "@lensvault/ui";
 
 - The site holds the pages and the current page. The numbers and ‹ call `onChange` with a loaded page; so does › before the last loaded page.
 - On the last loaded page, › calls `onLoadMore`, which may be async. Resolve to `true` when a page was added: the component then moves to it, unless the visitor picked another page while it loaded. While it loads, a spinner replaces the ellipsis, › ignores clicks and a screen reader hears "Loading page 4"; the numbers still work. A rejection leaves the page as it was, so catch and show errors in `onLoadMore`.
-- Once `hasMore` is false, the ellipsis goes and › is disabled on the last page. Numbers never shift during a visit: page 1 is whatever loaded first.
-- When the number of pages is known, `numbers="short"` with `hasMore={false}` keeps the line the same length: ‹ 1 … 4 5 6 7 8 … 23 ›. It also holds a compact form, ‹ 6 of 23 ›, hidden until a site shows it instead, at the width that suits its page: `--pagination-numbers: none; --pagination-compact: block` on the pager or a parent. While `hasMore` is true, `numbers` changes nothing.
+- Once `hasMore` is false, the ellipsis goes and › is disabled on the last page. The full list of numbers never shifts during a visit: page 1 is whatever loaded first. Short numbers, below, do shift.
+- When the number of pages is known, `numbers="short"` with `hasMore={false}` keeps the line about the same length (numbers of three digits or more can widen it): ‹ 1 … 4 5 6 7 8 … 23 ›. It also holds a compact form, ‹ 6 of 23 ›, hidden until a site shows it instead, at the width that suits its page: `--pagination-numbers: none; --pagination-compact: block` on the pager or a parent. Always set both: with only the first, nothing shows the current page, and with only the second, both forms show. While `hasMore` is true, `numbers` changes nothing.
 - It is a `nav` named by `label` (default "Pages"), with `aria-current="page"` on the current number. Disabled arrows keep their focus.
 - With `noScript`, the server's HTML has plain Newer and Older links to the given hrefs instead (each left out when its href is), swapped for the numbers once JavaScript runs. Without it, the server renders the numbers.
 - It sits under a `Table` or anything else; `className` goes on the `nav`.

@@ -132,8 +132,10 @@ export function Pagination({
 
   const loadingPage = pendingLoad?.page;
   const loading = loadingPage !== undefined;
-  const onFirst = currentPage <= 1;
   const onLast = currentPage >= pageCount;
+  const nearestPage = Math.min(Math.max(currentPage, 1), pageCount);
+  const stepBackFrom = short ? nearestPage : currentPage;
+  const onFirst = stepBackFrom <= 1;
   const nextUnavailable = onLast && (!hasMore || loading);
 
   const slots = short ? shortPageNumbers(pageCount, currentPage) : pageNumbers(pageCount);
@@ -172,7 +174,7 @@ export function Pagination({
             aria-label="Previous page"
             aria-disabled={onFirst}
             onClick={() => {
-              if (!onFirst) onChange(currentPage - 1);
+              if (!onFirst) onChange(stepBackFrom - 1);
             }}
           >
             <span aria-hidden="true">‹</span>
@@ -184,7 +186,7 @@ export function Pagination({
               …
             </li>
           ) : (
-            <li key={slot} className={cx(short && s.number)}>
+            <li key={slot} className={short ? s.number : undefined}>
               <button
                 type="button"
                 className={s.page}
@@ -199,10 +201,10 @@ export function Pagination({
             </li>
           ),
         )}
-        {short && (
+        {short && pageCount > 0 && (
           <li className={s.compact}>
             <span className={s.unseen}>Page </span>
-            {currentPage} of {pageCount}
+            {nearestPage} of {pageCount}
           </li>
         )}
         {(hasMore || loading) && (
@@ -223,7 +225,7 @@ export function Pagination({
           </button>
         </li>
       </ul>
-      <span role="status" className={s.unseen}>
+      <span role="status" className={s.status}>
         {loadingPage === undefined ? "" : `Loading page ${String(loadingPage)}`}
       </span>
     </nav>
