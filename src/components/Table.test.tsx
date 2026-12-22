@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { userEvent } from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { useEffect, useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Table, type TableColumn } from "./Table.js";
 import s from "./Table.module.css";
 
@@ -166,6 +166,73 @@ describe("Table with a sticky header", () => {
     expect(boxClass()).toBe(plain);
     rerender(table(true));
     expect(boxClass()).toMatch(/stickyHeader/);
+  });
+
+  describe("measuring whether it fits", () => {
+    let resize: () => void = () => undefined;
+
+    const stubBox = (clientWidth: number, scrollWidth: number, scrollLeft = 0) => {
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(clientWidth);
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(scrollWidth);
+      vi.spyOn(HTMLElement.prototype, "scrollLeft", "get").mockReturnValue(scrollLeft);
+    };
+    const resizeTo = (...box: Parameters<typeof stubBox>) => {
+      stubBox(...box);
+      resize();
+    };
+    const stubObserver = () => {
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            resize = callback;
+          }
+          observe = () => undefined;
+          disconnect = () => undefined;
+        },
+      );
+    };
+    const frame = () => screen.getByRole("table").parentElement?.parentElement;
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    it("marks the box as fitting only while no column is out of reach", () => {
+      stubObserver();
+      stubBox(800, 800);
+      render(table(true));
+      expect(frame()).toHaveAttribute("data-fits");
+      resizeTo(800, 802);
+      expect(frame()).not.toHaveAttribute("data-fits");
+      resizeTo(800, 801);
+      expect(frame()).toHaveAttribute("data-fits");
+      resizeTo(800, 800, 5);
+      expect(frame()).not.toHaveAttribute("data-fits");
+      resizeTo(900, 900);
+      expect(frame()).toHaveAttribute("data-fits");
+    });
+
+    it("never marks a table without a sticky header, and unmarks one that stops being sticky", () => {
+      stubObserver();
+      stubBox(800, 800);
+      const { rerender } = render(table());
+      resize();
+      expect(frame()).not.toHaveAttribute("data-fits");
+      rerender(table(true));
+      expect(frame()).toHaveAttribute("data-fits");
+      rerender(table(false));
+      expect(frame()).not.toHaveAttribute("data-fits");
+      resize();
+      expect(frame()).not.toHaveAttribute("data-fits");
+    });
+
+    it("leaves the server's HTML unmarked, so a wide table scrolls before JavaScript runs", () => {
+      const html = renderToString(table(true));
+      expect(html).toContain("stickyHeader");
+      expect(html).not.toContain("data-fits");
+    });
   });
 });
 

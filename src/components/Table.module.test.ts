@@ -10,19 +10,22 @@ describe("Table.module.css", () => {
     expect(cardMode).toMatch(/\n {2}\.table caption \{\s*display: block;\s*\}/);
   });
 
-  it("stops the box scrolling for sticky headings only while no column is cut off", () => {
-    const clipped = [...css.matchAll(/([^{}]*)\{\s*overflow-x: clip;/g)].map(([, selector]) =>
-      selector?.trim(),
+  it("sticks the headings and stops the box scrolling under the same measured fit, never on cards", () => {
+    const wide = [...css.matchAll(/@media \(width >= 600px\) \{((?:[^{}]|\{[^{}]*\})*)\}/g)];
+    const rules = wide.flatMap(([, body]) =>
+      [...(body ?? "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, declarations]) => ({
+        selector: selector?.trim() ?? "",
+        declarations: declarations ?? "",
+      })),
     );
-    expect(clipped).toEqual([".stickyHeader:not([data-cut-start], [data-cut-end]) .scroller"]);
-  });
-
-  it("leaves the cards out of sticky headings", () => {
-    expect(cardMode).not.toContain("stickyHeader");
-    const rules = [...css.matchAll(/@media ([^{]+) \{((?:[^{}]|\{[^{}]*\})*)\}/g)]
-      .filter(([, , body]) => body?.includes(".stickyHeader"))
-      .map(([, query]) => query);
-    expect(rules).toEqual(["(width >= 600px)", "(scripting: enabled) and (width >= 600px)"]);
-    expect(css.match(/\.stickyHeader/g)).toHaveLength(3);
+    const selectorsOf = (declaration: string) =>
+      rules.filter((rule) => rule.declarations.includes(declaration)).map((rule) => rule.selector);
+    const [clipped, ...otherClipped] = selectorsOf("overflow-x: clip;");
+    const [stuck, ...otherStuck] = selectorsOf("top: var(--table-heading-top, 0);");
+    expect([...otherClipped, ...otherStuck]).toEqual([]);
+    expect(clipped).toBe(".stickyHeader[data-fits] > .scroller");
+    expect(stuck).toBe(`${clipped ?? ""} > .table > thead > tr > th`);
+    expect(selectorsOf("position: sticky;")).toEqual([stuck]);
+    expect(css.match(/overflow-x: clip;|--table-heading-top|\.stickyHeader/g)).toHaveLength(4);
   });
 });
