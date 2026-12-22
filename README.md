@@ -9,10 +9,10 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 1. Install it at a tag:
 
    ```sh
-   pnpm add github:lensvault/ui#v0.7.0
+   pnpm add github:lensvault/ui#v0.8.0
    ```
 
-   (`npm install github:lensvault/ui#v0.7.0` works the same way.)
+   (`npm install github:lensvault/ui#v0.8.0` works the same way.)
 
 2. Define the site's theme. A missing token is a type error:
 
@@ -110,7 +110,7 @@ Use a `Select` instead when there are too many options to fit on one line on a p
 
 A card grid is `Columns` holding `Card`s: things browsed or acted on one at a time. Cards in a row share its height.
 
-`Facts` shows name and value pairs, as a `<dl>` laid out in columns, each name above its value:
+`Facts` shows name and value pairs, as a `<dl>` with the names on the left and the values on the right. `hidden: true` keeps a pair in the page but out of sight:
 
 ```tsx
 <Facts

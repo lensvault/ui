@@ -272,14 +272,23 @@
 }
 .lv-Facts-facts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
-  gap: var(--lv-gap-m);
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  gap: var(--lv-gap-xs) var(--lv-gap-m);
   margin: 0;
 }
 
+.lv-Facts-pair {
+  display: contents;
+}
+
+.lv-Facts-pair[hidden] {
+  display: none;
+}
+
+/* Wide enough for most names in any font, so values start in the same place from list to list. */
 .lv-Facts-name {
+  min-width: 7em;
   color: var(--lv-muted);
-  font-size: 14px;
 }
 
 .lv-Facts-value {

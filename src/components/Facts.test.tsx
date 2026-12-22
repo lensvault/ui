@@ -19,6 +19,20 @@ describe("Facts", () => {
     expect(screen.getByText("2021").tagName).toBe("TIME");
   });
 
+  it("keeps a hidden fact in the page but out of sight", () => {
+    render(
+      <Facts
+        facts={[
+          { name: "Weight", value: "615 g" },
+          { name: "Part number", value: "4549292", hidden: true },
+        ]}
+      />,
+    );
+    expect(screen.getByText("615 g")).toBeVisible();
+    expect(screen.getByText("Part number")).not.toBeVisible();
+    expect(screen.getByText("4549292")).not.toBeVisible();
+  });
+
   it("lists facts that share a name without a key clash", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     render(
