@@ -31,6 +31,7 @@ describe("Facts", () => {
     expect(screen.getByText("615 g")).toBeVisible();
     expect(screen.getByText("Part number")).not.toBeVisible();
     expect(screen.getByText("4549292")).not.toBeVisible();
+    expect(screen.getByText("Part number").parentElement).toHaveStyle({ display: "none" });
   });
 
   it("lets a name wider than its column break rather than cover the value", () => {
