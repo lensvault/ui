@@ -769,7 +769,20 @@
   border-radius: var(--lv-radius);
   background: var(--lv-raised);
   box-shadow: var(--lv-shadow);
-  font-size: 14px;
+
+  /* The text around the popover, such as a table's heading, passes its style on to the panel. */
+  font: 400 14px/1.5 var(--lv-font);
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: start;
+  text-indent: 0;
+  text-shadow: none;
+  text-transform: none;
+  text-wrap: wrap;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: manual;
 }
 .lv-Progress-field {
   display: flex;

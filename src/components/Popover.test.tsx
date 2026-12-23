@@ -108,6 +108,34 @@ describe("Popover", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("doesn't take on the text style of a table's heading", async () => {
+    render(
+      <table>
+        <thead>
+          <tr>
+            <th
+              style={{
+                letterSpacing: "0.12em",
+                textAlign: "center",
+                textTransform: "uppercase",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <Popover label="Details">Panel text</Popover>
+            </th>
+          </tr>
+        </thead>
+      </table>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByRole("dialog")).toHaveStyle({
+      letterSpacing: "normal",
+      textAlign: "start",
+      textTransform: "none",
+      whiteSpace: "normal",
+    });
+  });
+
   it("doesn't pass on the space for a page's stuck bar, as its panel isn't under one", async () => {
     render(
       <div ref={(parent) => parent?.style.setProperty("--table-heading-top", "60px")}>
