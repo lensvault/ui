@@ -3,7 +3,7 @@ import { userEvent } from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Table, type TableColumn } from "./Table.js";
+import { Table, type TableColumn, type TableProps } from "./Table.js";
 import s from "./Table.module.css";
 
 interface Lens {
@@ -449,6 +449,30 @@ describe("Table with expandable rows", () => {
     expect(link).toHaveAttribute("tabindex", "2");
   });
 
+  it("keeps the page's own tabindex change in another window's document too", async () => {
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    try {
+      const frameDocument = frame.contentDocument;
+      if (!frameDocument) throw new Error("The iframe has no document");
+      const user = userEvent.setup({ document: frameDocument });
+      const { getByRole, unmount } = render(offerTable, {
+        container: frameDocument.body.appendChild(frameDocument.createElement("div")),
+        baseElement: frameDocument.body,
+      });
+      const link = getByRole("link", { name: "JB" });
+      link.setAttribute("tabindex", "2");
+      await waitFor(() => {
+        expect(link).toHaveAttribute("tabindex", "-1");
+      });
+      await user.tab();
+      await user.keyboard("{End}");
+      expect(link).toHaveAttribute("tabindex", "2");
+      unmount();
+    } finally {
+      frame.remove();
+    }
+  });
+
   it("moves focus to the parent when a focused child row is collapsed", async () => {
     const user = userEvent.setup();
     const { container } = render(offerTable);
@@ -594,5 +618,88 @@ describe("Table that expands from a cell", () => {
     } finally {
       frame.remove();
     }
+  });
+});
+
+describe("Table whose site keeps the open rows", () => {
+  const parentKey = "camera-house";
+  const table = (props: Partial<TableProps<Offer>>) => (
+    <Table
+      items={offers}
+      rowKey={(offer) => offer.id}
+      columns={offerColumns}
+      childItems={(offer) => offer.others ?? []}
+      {...props}
+    />
+  );
+  const changes = () => vi.fn<(keys: ReadonlySet<string>) => void>();
+  const focusRow = (index: number) => {
+    act(() => {
+      bodyRows()[index]?.focus();
+    });
+  };
+  const press = (key: string) => {
+    focusRow(0);
+    fireEvent.keyDown(bodyRows()[0] ?? document.body, { key });
+  };
+
+  it("shows exactly the rows it is given open, from the first render, and says nothing of them", () => {
+    const { rerender } = render(table({ expandedKeys: new Set([parentKey]) }));
+    expect(bodyRows()).toHaveLength(4);
+    expect(bodyRows()[0]).toHaveAttribute("aria-expanded", "true");
+    rerender(table({ expandedKeys: new Set() }));
+    expect(bodyRows()).toHaveLength(2);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("asks for a change once, keeping other keys, and waits for the site to make it", () => {
+    const onExpandedChange = changes();
+    const { rerender } = render(table({ expandedKeys: new Set(["elsewhere"]), onExpandedChange }));
+    press("ArrowRight");
+    expect(onExpandedChange).toHaveBeenCalledExactlyOnceWith(new Set(["elsewhere", parentKey]));
+    expect(bodyRows()).toHaveLength(2);
+    rerender(table({ expandedKeys: new Set(["elsewhere", parentKey]), onExpandedChange }));
+    expect(bodyRows()).toHaveLength(4);
+    press("ArrowLeft");
+    expect(onExpandedChange).toHaveBeenCalledTimes(2);
+    expect(onExpandedChange).toHaveBeenLastCalledWith(new Set(["elsewhere"]));
+  });
+
+  it("keeps a row open as it moves, goes and comes back", () => {
+    const expandedKeys = new Set([parentKey]);
+    const { rerender } = render(table({ expandedKeys }));
+    rerender(table({ expandedKeys, items: offers.toReversed() }));
+    expect(rowStores()).toEqual(["JB", "Camera House", "Camera House kit", "Camera House used"]);
+    rerender(table({ expandedKeys, items: offers.slice(1) }));
+    expect(rowStores()).toEqual(["JB"]);
+    rerender(table({ expandedKeys }));
+    expect(bodyRows()).toHaveLength(4);
+  });
+
+  it("moves the focus to a row the site closes when one of its children had it, and leaves it alone otherwise", () => {
+    const { rerender } = render(table({ expandedKeys: new Set([parentKey]) }));
+    focusRow(3);
+    rerender(table({ expandedKeys: new Set() }));
+    expect(bodyRows()[1]).toHaveFocus();
+    rerender(table({ expandedKeys: new Set([parentKey]) }));
+    act(() => {
+      screen.getByRole("link", { name: "Camera House used" }).focus();
+    });
+    rerender(table({ expandedKeys: new Set() }));
+    expect(bodyRows()[0]).toHaveFocus();
+  });
+
+  it("keeps the open rows itself without them, and still says when they change", () => {
+    const onExpandedChange = changes();
+    render(table({ onExpandedChange }));
+    press("ArrowRight");
+    expect(bodyRows()).toHaveLength(4);
+    expect(onExpandedChange).toHaveBeenCalledExactlyOnceWith(new Set([parentKey]));
+  });
+
+  it("leaves a row given open unhidden in the server's HTML", () => {
+    const hidden = s.hiddenUntilExpanded ?? "";
+    expect(renderToString(table({ expandedKeys: new Set() }))).toContain(hidden);
+    expect(renderToString(table({ expandedKeys: new Set([parentKey]) }))).not.toContain(hidden);
   });
 });

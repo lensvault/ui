@@ -1634,12 +1634,14 @@ function keepOneTabStop(body, isActive) {
 		}
 	}
 }
-function Table({ items, rowKey, columns, caption, stickyHeader = false, className, childItems, expandLabel = defaultExpandLabel, expandFrom = "start" }) {
+function Table({ items, rowKey, columns, caption, stickyHeader = false, className, childItems, expandLabel = defaultExpandLabel, expandFrom = "start", expandedKeys, onExpandedChange }) {
 	const hydrated = useHydrated();
-	const [expanded, setExpanded] = useState(() => /* @__PURE__ */ new Set());
+	const [ownExpanded, setOwnExpanded] = useState(() => /* @__PURE__ */ new Set());
+	const expanded = expandedKeys ?? ownExpanded;
 	const [chosenKey, setChosenKey] = useState();
 	const [announcement, setAnnouncement] = useState("");
 	const bodyRef = useRef(null);
+	const focusedKeyRef = useRef(void 0);
 	const { frameRef, scrollerRef } = useScroller(stickyHeader);
 	const id = useId();
 	const hintId = `${id}-hint`;
@@ -1688,8 +1690,9 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 			keepOneTabStop(body, (key) => key === activeKey);
 		};
 		apply();
+		const { defaultView } = body.ownerDocument;
 		const observer = new MutationObserver((records) => {
-			for (const { attributeName, target } of records) if (attributeName === "tabindex" && target instanceof Element) target.removeAttribute(originalTabIndex);
+			for (const { attributeName, target } of records) if (attributeName === "tabindex" && defaultView && target instanceof defaultView.Element) target.removeAttribute(originalTabIndex);
 			apply();
 			observer.takeRecords();
 		});
@@ -1718,6 +1721,12 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		setChosenKey(target.key);
 		bodyRef.current?.rows[index]?.focus();
 	};
+	useEffect(() => {
+		const focusedKey = focusedKeyRef.current;
+		if (focusedKey === void 0 || rows.some((row) => row.key === focusedKey)) return;
+		focusedKeyRef.current = void 0;
+		focusRow(rows.findIndex((row) => row.children.some((child) => rowKey(child) === focusedKey)));
+	});
 	const toggle = (row, index) => {
 		const open = !expanded.has(row.key);
 		const next = new Set(expanded);
@@ -1726,7 +1735,8 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		const rowElement = bodyRef.current?.rows[index];
 		const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
 		if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
-		setExpanded(next);
+		if (expandedKeys === void 0) setOwnExpanded(next);
+		onExpandedChange?.(next);
 		setAnnouncement(`${rowName(rowElement)}: ${countRows(row.children.length)} ${open ? "shown" : "hidden"}`);
 	};
 	const keyAction = (key, row, index) => {
@@ -1816,6 +1826,10 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 								className: cx(Table_module_default.row, row.children.length > 0 && Table_module_default.parent, row.parentKey !== void 0 && Table_module_default.child, row.parentKey !== void 0 && !caretColumn && Table_module_default.flushChild, row.lastInGroup && Table_module_default.lastInGroup, expanded.has(row.key) && Table_module_default.open, row.hiddenUntilExpanded && Table_module_default.hiddenUntilExpanded),
 								onFocus: () => {
 									setChosenKey(row.key);
+									focusedKeyRef.current = row.key;
+								},
+								onBlur: () => {
+									focusedKeyRef.current = void 0;
 								},
 								onKeyDown: (event) => {
 									onKeyDown(event, row, index);

@@ -235,6 +235,14 @@
   box-shadow: inset 0 0 0 2px var(--lv-selected);
 }
 
+/* Forced colours drop the shadows, and the sticky first cell covers the row's outline. */
+@media (forced-colors: active) and (width >= 600px) {
+  .row:focus-visible > td:first-child {
+    outline: 2px solid;
+    outline-offset: -2px;
+  }
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;

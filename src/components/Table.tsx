@@ -29,6 +29,8 @@ export interface TableProps<T> {
   childItems?: (item: T) => readonly T[];
   expandLabel?: (item: T, children: readonly T[]) => string;
   expandFrom?: "start" | "cell";
+  expandedKeys?: ReadonlySet<string> | undefined;
+  onExpandedChange?: ((keys: ReadonlySet<string>) => void) | undefined;
 }
 
 interface Row<T> {
@@ -157,12 +159,16 @@ export function Table<T>({
   childItems,
   expandLabel = defaultExpandLabel,
   expandFrom = "start",
+  expandedKeys,
+  onExpandedChange,
 }: TableProps<T>) {
   const hydrated = useHydrated();
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const [ownExpanded, setOwnExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const expanded = expandedKeys ?? ownExpanded;
   const [chosenKey, setChosenKey] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
   const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const focusedKeyRef = useRef<string>(undefined);
   const { frameRef, scrollerRef } = useScroller(stickyHeader);
   const id = useId();
   const hintId = `${id}-hint`;
@@ -215,9 +221,10 @@ export function Table<T>({
     apply();
     // The table's own tabindex changes are dropped with takeRecords, so any left are the page's,
     // and its value becomes the one to restore.
+    const { defaultView } = body.ownerDocument;
     const observer = new MutationObserver((records) => {
       for (const { attributeName, target } of records) {
-        if (attributeName === "tabindex" && target instanceof Element) {
+        if (attributeName === "tabindex" && defaultView && target instanceof defaultView.Element) {
           target.removeAttribute(originalTabIndex);
         }
       }
@@ -241,6 +248,14 @@ export function Table<T>({
     bodyRef.current?.rows[index]?.focus();
   };
 
+  // The site can close the row whose child holds the focus, which would leave the focus nowhere.
+  useEffect(() => {
+    const focusedKey = focusedKeyRef.current;
+    if (focusedKey === undefined || rows.some((row) => row.key === focusedKey)) return;
+    focusedKeyRef.current = undefined;
+    focusRow(rows.findIndex((row) => row.children.some((child) => rowKey(child) === focusedKey)));
+  });
+
   const toggle = (row: Row<T>, index: number) => {
     const open = !expanded.has(row.key);
     const next = new Set(expanded);
@@ -249,7 +264,8 @@ export function Table<T>({
     const rowElement = bodyRef.current?.rows[index];
     const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
     if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
-    setExpanded(next);
+    if (expandedKeys === undefined) setOwnExpanded(next);
+    onExpandedChange?.(next);
     setAnnouncement(
       `${rowName(rowElement)}: ${countRows(row.children.length)} ${open ? "shown" : "hidden"}`,
     );
@@ -387,6 +403,10 @@ export function Table<T>({
                 )}
                 onFocus={() => {
                   setChosenKey(row.key);
+                  focusedKeyRef.current = row.key;
+                }}
+                onBlur={() => {
+                  focusedKeyRef.current = undefined;
                 }}
                 onKeyDown={(event) => {
                   onKeyDown(event, row, index);

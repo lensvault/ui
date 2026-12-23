@@ -67,4 +67,10 @@ describe("Table.module.css", () => {
       '.expandButton[aria-expanded="true"] svg',
     ]);
   });
+
+  it("outlines a focused row's first cell in forced colours, where it covers the row's own outline", () => {
+    expect(css).toMatch(
+      /@media \(forced-colors: active\) and \(width >= 600px\) \{\s*\.row:focus-visible > td:first-child \{\s*outline: 2px solid;\s*outline-offset: -2px;\s*\}/,
+    );
+  });
 });
