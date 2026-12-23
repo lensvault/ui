@@ -82,5 +82,13 @@ describe("Gallery.module.css", () => {
     expect(failed).toContain("content: attr(alt);");
     expect(failed).toContain('content: attr(alt) / "";');
     expect(failed).toContain("color: var(--lv-ink);");
+    expect(failed).toContain("position: absolute;");
+    expect(failed).toContain("inset: 0;");
+  });
+
+  it("places that text by the picture itself, fitted or zoomed", () => {
+    expect(pictures).toContain("position: absolute;");
+    const zoomed = /\.viewerPicture\[data-full="true"\] img \{([^}]*)\}/.exec(css)?.[1];
+    expect(zoomed).toContain("position: relative;");
   });
 });
