@@ -1728,11 +1728,11 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		visibleRows,
 		tree
 	]);
-	const focusRow = (index) => {
+	const focusRow = (index, options) => {
 		const target = rows[index];
 		if (!target) return;
 		setChosenKey(target.key);
-		bodyRef.current?.rows[index]?.focus();
+		bodyRef.current?.rows[index]?.focus(options);
 	};
 	useEffect(() => {
 		const page = bodyRef.current?.ownerDocument;
@@ -1740,7 +1740,7 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		if (!page || focusedKey === void 0 || rows.some((row) => row.key === focusedKey)) return;
 		focusedKeyRef.current = void 0;
 		if (page.activeElement && page.activeElement !== page.body) return;
-		focusRow(rows.findIndex((row) => row.children.some((child) => rowKey(child) === focusedKey)));
+		focusRow(rows.findIndex((row) => row.children.some((child) => rowKey(child) === focusedKey)), { preventScroll: true });
 	});
 	const toggle = (row, index) => {
 		const open = !row.open;

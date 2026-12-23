@@ -772,6 +772,16 @@ describe("Table whose site keeps the open rows", () => {
     expect(bodyRows()[0]).toHaveFocus();
   });
 
+  it("doesn't scroll to a row the site closes when it moves the focus there", () => {
+    const { rerender } = render(table({ expandedKeys: new Set([parentKey]) }));
+    focusRow(1);
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    rerender(table({ expandedKeys: new Set() }));
+    expect(bodyRows()[0]).toHaveFocus();
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
   it("leaves the focus where it went when the control that had it is removed before its row closes", () => {
     const search = <input aria-label="Search" />;
     const withoutLinks = offerColumns.slice(1);

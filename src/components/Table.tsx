@@ -260,22 +260,26 @@ export function Table<T>({
     };
   }, [activeKey, visibleRows, tree]);
 
-  const focusRow = (index: number) => {
+  const focusRow = (index: number, options?: FocusOptions) => {
     const target = rows[index];
     if (!target) return;
     setChosenKey(target.key);
-    bodyRef.current?.rows[index]?.focus();
+    bodyRef.current?.rows[index]?.focus(options);
   };
 
   // Closing a row removes the child that holds the focus, and React runs no onBlur for it. The focus
-  // may have gone elsewhere since, so it moves to the closed row only if it is nowhere.
+  // may have gone elsewhere since, so it moves to the closed row only if it is nowhere, and without
+  // scrolling, as the visitor may have scrolled away.
   useEffect(() => {
     const page = bodyRef.current?.ownerDocument;
     const focusedKey = focusedKeyRef.current;
     if (!page || focusedKey === undefined || rows.some((row) => row.key === focusedKey)) return;
     focusedKeyRef.current = undefined;
     if (page.activeElement && page.activeElement !== page.body) return;
-    focusRow(rows.findIndex((row) => row.children.some((child) => rowKey(child) === focusedKey)));
+    focusRow(
+      rows.findIndex((row) => row.children.some((child) => rowKey(child) === focusedKey)),
+      { preventScroll: true },
+    );
   });
 
   const toggle = (row: Row<T>, index: number) => {
