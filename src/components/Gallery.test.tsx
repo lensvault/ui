@@ -536,6 +536,20 @@ describe("Gallery on the server", () => {
     expect(html).not.toMatch(/<dialog[^>]* open/);
   });
 
+  it("renders in a browser without the newer array methods", () => {
+    const newer = ["at", "toSorted", "toReversed", "toSpliced", "with", "findLast"];
+    const methods = newer.map((name) => ({
+      name,
+      method: Object.getOwnPropertyDescriptor(Array.prototype, name) ?? {},
+    }));
+    for (const name of newer) Reflect.deleteProperty(Array.prototype, name);
+    try {
+      expect(renderToString(<Gallery pictures={pictures} label="Lens photos" />)).toContain("<img");
+    } finally {
+      for (const { name, method } of methods) Object.defineProperty(Array.prototype, name, method);
+    }
+  });
+
   it("hydrates without a mismatch, and stops the spinner for a picture loaded before hydration", async () => {
     const container = document.createElement("div");
     container.innerHTML = renderToString(<Gallery pictures={pictures} label="Lens photos" />);

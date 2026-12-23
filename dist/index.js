@@ -655,7 +655,7 @@ function listed(srcSet) {
 	}));
 }
 function pictureFiles({ src, srcSet }) {
-	const files = listed(srcSet ?? "").toSorted((a, b) => a.size - b.size);
+	const files = listed(srcSet ?? "").sort((a, b) => a.size - b.size);
 	if (files.length === 0) return [{ url: src }];
 	return files.map(({ url, size, unit }) => ({
 		url,
@@ -802,7 +802,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 	const index = Math.max(pictures.findIndex((each) => each.src === shownSrc), 0);
 	const picture = pictures[index];
 	const files = picture ? pictureFiles(picture) : [];
-	const largest = files.at(-1);
+	const largest = files[files.length - 1];
 	const loadedFile = picture && settled.get(picture.src);
 	const isLargest = largest !== void 0 && loadedFile?.url === largest.url;
 	const large = useLargeFile(largest?.url, opened && !isLargest);

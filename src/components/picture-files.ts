@@ -28,7 +28,7 @@ export function pictureFiles({
   readonly src: string;
   readonly srcSet?: string | undefined;
 }): readonly PictureFile[] {
-  const files = listed(srcSet ?? "").toSorted((a, b) => a.size - b.size);
+  const files = listed(srcSet ?? "").sort((a, b) => a.size - b.size);
   if (files.length === 0) return [{ url: src }];
   return files.map(({ url, size, unit }) => ({
     url,

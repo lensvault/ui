@@ -134,7 +134,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   );
   const picture = pictures[index];
   const files = picture ? pictureFiles(picture) : [];
-  const largest = files.at(-1);
+  const largest = files[files.length - 1];
   const loadedFile = picture && settled.get(picture.src);
   const isLargest = largest !== undefined && loadedFile?.url === largest.url;
   const large = useLargeFile(largest?.url, opened && !isLargest);
