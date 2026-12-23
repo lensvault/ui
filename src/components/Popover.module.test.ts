@@ -15,6 +15,12 @@ describe("Popover.module.css", () => {
     expect(panel).toMatch(/font: 400 14px\/1\.5 var\(--lv-font\);/);
   });
 
+  it("undoes what the browser sets on a popover, so the panel looks the same in the top layer", () => {
+    expect(panel).toMatch(/inset: auto;/);
+    expect(panel).toMatch(/margin: 0;/);
+    expect(panel).toMatch(/ color: var\(--lv-ink\);/);
+  });
+
   it("keeps the 14px size after inheriting the font", () => {
     expect(button.indexOf("font-size: 14px;")).toBeGreaterThan(button.indexOf("font: inherit;"));
   });

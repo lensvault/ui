@@ -110,7 +110,7 @@ function useHydrated$2() {
 	return useSyncExternalStore(subscribeToNothing, () => true, () => false);
 }
 var useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-var canUsePopover = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
+var canUsePopover$1 = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
 var isFocusVisible = (element) => !CSS.supports("selector(:focus-visible)") || element.matches(":focus-visible");
 function Tooltip({ label, reason, children }) {
 	const [hovered, setHovered] = useState(false);
@@ -147,7 +147,7 @@ function Tooltip({ label, reason, children }) {
 		const control = wrapRef.current?.firstElementChild;
 		const tip = tipRef.current;
 		if (!shown || !control || !tip) return;
-		const inTopLayer = canUsePopover();
+		const inTopLayer = canUsePopover$1();
 		if (inTopLayer) tip.showPopover();
 		const place = () => {
 			const { topPx, leftPx } = placeTip(control.getBoundingClientRect(), {
@@ -1370,6 +1370,7 @@ var windowMarginPx = 16;
 var maxWidthPx = 380;
 var gapPx = 6;
 var panelWidthPx = (windowWidthPx) => Math.min(maxWidthPx, windowWidthPx - 32);
+var canUsePopover = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
 function placePanel(button, panelHeightPx, view) {
 	const belowPx = view.heightPx - windowMarginPx - (button.bottom + gapPx);
 	const abovePx = button.top - gapPx - windowMarginPx;
@@ -1389,6 +1390,8 @@ function Panel({ id, buttonRef, children }) {
 		const content = contentRef.current;
 		const button = buttonRef.current;
 		if (!panel || !content || !button) return;
+		const inTopLayer = canUsePopover();
+		if (inTopLayer) panel.showPopover();
 		const place = () => {
 			panel.style.maxWidth = `${String(panelWidthPx(window.innerWidth))}px`;
 			const borderPx = panel.offsetHeight - panel.clientHeight;
@@ -1399,9 +1402,6 @@ function Panel({ id, buttonRef, children }) {
 			panel.style.top = `${String(topPx)}px`;
 			panel.style.left = `${String(leftPx)}px`;
 			panel.style.maxHeight = `${String(maxHeightPx)}px`;
-			const placed = panel.getBoundingClientRect();
-			panel.style.top = `${String(topPx + (topPx - placed.top))}px`;
-			panel.style.left = `${String(leftPx + (leftPx - placed.left))}px`;
 		};
 		place();
 		const observer = new ResizeObserver(place);
@@ -1412,11 +1412,13 @@ function Panel({ id, buttonRef, children }) {
 			observer.disconnect();
 			window.removeEventListener("resize", place);
 			window.removeEventListener("scroll", place, true);
+			if (inTopLayer) panel.hidePopover();
 		};
 	}, [buttonRef]);
 	return /* @__PURE__ */ jsx("div", {
 		ref: panelRef,
 		id,
+		popover: canUsePopover() ? "manual" : void 0,
 		role: "dialog",
 		"aria-labelledby": `${id}-button`,
 		className: Popover_module_default.panel,

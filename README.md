@@ -216,7 +216,7 @@ import { Popover } from "@lensvault/ui";
 <Popover label="Largest magnification">How big something looks on the sensor.</Popover>;
 ```
 
-- The panel opens below the button, or above it when only that has room. One too tall for either side scrolls inside itself. It lies over the page, so nothing moves.
+- The panel opens below the button, or above it when only that has room. One too tall for either side scrolls inside itself. It lies over everything on the page, so nothing moves.
 - It closes from its button, on a press outside, when the focus moves to something beside it, and on Escape, which gives the focus back to the button and leaves a dialog around it open. Escape pressed in something beside it, such as a search field, is left to that. Its `label` names the panel to screen readers.
 
 ## How it ships

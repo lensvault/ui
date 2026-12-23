@@ -1,5 +1,6 @@
 import { createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { placePanel, Popover } from "./Popover.js";
 
@@ -192,17 +193,10 @@ describe("Popover", () => {
 });
 
 describe("Popover's place", () => {
-  // The button is at 40, 700, and what is fixed is placed from the given corner.
-  const stubLayout = (fixedFrom: { x: number; y: number }) => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      if (this.getAttribute("role") !== "dialog") {
-        return new DOMRect(40, 700, 100, 20);
-      }
-      const { left, top } = this.style;
-      return new DOMRect(fixedFrom.x + parseFloat(left), fixedFrom.y + parseFloat(top), 380, 100);
-    });
+  const stubLayout = () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(40, 700, 100, 20),
+    );
     return vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(100);
   };
 
@@ -225,7 +219,7 @@ describe("Popover's place", () => {
         disconnect = disconnect;
       },
     );
-    const panelHeight = stubLayout({ x: 0, y: 0 });
+    const panelHeight = stubLayout();
     render(<Popover label="Details">Panel text</Popover>);
     const button = screen.getByRole("button", { name: "Details" });
     await userEvent.click(button);
@@ -240,15 +234,34 @@ describe("Popover's place", () => {
     await userEvent.click(button);
     expect(disconnect).toHaveBeenCalledOnce();
   });
+});
 
-  it("is by its button inside a box that what is fixed is placed from", async () => {
-    stubLayout({ x: 25, y: 60 });
-    render(<Popover label="Details">Panel text</Popover>);
-    await userEvent.click(screen.getByRole("button", { name: "Details" }));
-    const panel = screen.getByRole("dialog");
-    expect(panel.getBoundingClientRect()).toMatchObject({ x: 40, y: 594 });
-    fireEvent.scroll(window);
-    expect(panel.getBoundingClientRect()).toMatchObject({ x: 40, y: 594 });
+describe("Popover in a browser with a top layer", () => {
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, "showPopover");
+    Reflect.deleteProperty(HTMLElement.prototype, "hidePopover");
+  });
+
+  it("shows its panel there, over anything with a z-index, once at a time in strict mode", async () => {
+    const calls: string[] = [];
+    const record = (name: string) =>
+      function (this: HTMLElement) {
+        calls.push(`${name} ${this.role ?? ""} ${this.getAttribute("popover") ?? ""}`);
+      };
+    Object.assign(HTMLElement.prototype, {
+      showPopover: record("show"),
+      hidePopover: record("hide"),
+    });
+    render(
+      <StrictMode>
+        <Popover label="Details">Panel text</Popover>
+      </StrictMode>,
+    );
+    const button = screen.getByRole("button", { name: "Details" });
+    await userEvent.click(button);
+    expect(calls).toEqual(["show dialog manual", "hide dialog manual", "show dialog manual"]);
+    await userEvent.click(button);
+    expect(calls.at(-1)).toBe("hide dialog manual");
   });
 });
 

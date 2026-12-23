@@ -19,6 +19,8 @@ const gapPx = 6;
 const panelWidthPx = (windowWidthPx: number) =>
   Math.min(maxWidthPx, windowWidthPx - 2 * windowMarginPx);
 
+const canUsePopover = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
+
 // Below its button, or above when only that has room; where neither has, the roomier side, scrolling.
 export function placePanel(
   button: Pick<DOMRect, "top" | "bottom" | "left">,
@@ -59,6 +61,8 @@ function Panel({
     const content = contentRef.current;
     const button = buttonRef.current;
     if (!panel || !content || !button) return;
+    const inTopLayer = canUsePopover();
+    if (inTopLayer) panel.showPopover();
     const place = () => {
       panel.style.maxWidth = `${String(panelWidthPx(window.innerWidth))}px`;
       const borderPx = panel.offsetHeight - panel.clientHeight;
@@ -70,10 +74,6 @@ function Panel({
       panel.style.top = `${String(topPx)}px`;
       panel.style.left = `${String(leftPx)}px`;
       panel.style.maxHeight = `${String(maxHeightPx)}px`;
-      // Inside a box with a transform or layout containment, the place is counted from that box.
-      const placed = panel.getBoundingClientRect();
-      panel.style.top = `${String(topPx + (topPx - placed.top))}px`;
-      panel.style.left = `${String(leftPx + (leftPx - placed.left))}px`;
     };
     place();
     // The content, not the panel, as placing the panel changes the panel's own height.
@@ -85,11 +85,19 @@ function Panel({
       observer.disconnect();
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
+      if (inTopLayer) panel.hidePopover();
     };
   }, [buttonRef]);
 
   return (
-    <div ref={panelRef} id={id} role="dialog" aria-labelledby={`${id}-button`} className={s.panel}>
+    <div
+      ref={panelRef}
+      id={id}
+      popover={canUsePopover() ? "manual" : undefined}
+      role="dialog"
+      aria-labelledby={`${id}-button`}
+      className={s.panel}
+    >
       <div ref={contentRef}>{children}</div>
     </div>
   );
