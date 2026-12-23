@@ -1034,7 +1034,7 @@
   transform: rotate(90deg);
 }
 
-.lv-Table-open .lv-Table-expandButton svg {
+.lv-Table-expandButton[aria-expanded="true"] svg {
   transform: rotate(-90deg);
 }
 

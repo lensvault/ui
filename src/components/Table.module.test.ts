@@ -58,4 +58,13 @@ describe("Table.module.css", () => {
     expect(line).toMatch(/border-left: 2px solid;/);
     expect(css.match(/\.flushChild[^{]*::before/g)).toHaveLength(1);
   });
+
+  it("turns a cell button's arrow by the button's own state, so a closed table inside an open row keeps its arrows closed", () => {
+    const turned = [
+      ...css.matchAll(/\n([^{}\n]*\.expandButton[^{}\n]*) \{\s*transform: rotate\(-90deg\);/g),
+    ];
+    expect(turned.map(([, selector]) => selector)).toEqual([
+      '.expandButton[aria-expanded="true"] svg',
+    ]);
+  });
 });

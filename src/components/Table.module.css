@@ -155,7 +155,7 @@
   transform: rotate(90deg);
 }
 
-.open .expandButton svg {
+.expandButton[aria-expanded="true"] svg {
   transform: rotate(-90deg);
 }
 
