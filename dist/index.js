@@ -93,13 +93,13 @@ var Tooltip_module_default = {
 };
 // src/components/Tooltip.tsx
 var windowMarginPx$1 = 16;
-var gapPx = 6;
+var gapPx$1 = 6;
 function placeTip(anchor, tip, view) {
 	const centredLeftPx = anchor.left + anchor.width / 2 - tip.widthPx / 2;
 	const leftPx = Math.max(windowMarginPx$1, Math.min(centredLeftPx, view.widthPx - windowMarginPx$1 - tip.widthPx));
-	const belowPx = anchor.bottom + gapPx;
+	const belowPx = anchor.bottom + gapPx$1;
 	const fitsBelow = belowPx + tip.heightPx <= view.heightPx - windowMarginPx$1;
-	const abovePx = Math.max(windowMarginPx$1, anchor.top - gapPx - tip.heightPx);
+	const abovePx = Math.max(windowMarginPx$1, anchor.top - gapPx$1 - tip.heightPx);
 	return {
 		topPx: fitsBelow ? belowPx : abovePx,
 		leftPx
@@ -110,7 +110,7 @@ function useHydrated$2() {
 	return useSyncExternalStore(subscribeToNothing, () => true, () => false);
 }
 var useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-var canUsePopover = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
+var canUsePopover$1 = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
 var isFocusVisible = (element) => !CSS.supports("selector(:focus-visible)") || element.matches(":focus-visible");
 function Tooltip({ label, reason, children }) {
 	const [hovered, setHovered] = useState(false);
@@ -147,7 +147,7 @@ function Tooltip({ label, reason, children }) {
 		const control = wrapRef.current?.firstElementChild;
 		const tip = tipRef.current;
 		if (!shown || !control || !tip) return;
-		const inTopLayer = canUsePopover();
+		const inTopLayer = canUsePopover$1();
 		if (inTopLayer) tip.showPopover();
 		const place = () => {
 			const { topPx, leftPx } = placeTip(control.getBoundingClientRect(), {
@@ -1363,68 +1363,122 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 var Popover_module_default = {
 	wrap: "lv-Popover-wrap",
 	button: "lv-Popover-button",
-	panel: "lv-Popover-panel"
+	panel: "lv-Popover-panel",
+	content: "lv-Popover-content"
 };
 // src/components/Popover.tsx
 var windowMarginPx = 16;
 var maxWidthPx = 380;
-var gapBelowPx = 6;
-function placeBelow(anchor, windowWidthPx) {
-	const widthPx = Math.min(maxWidthPx, windowWidthPx - 32);
+var gapPx = 6;
+var panelWidthPx = (windowWidthPx) => Math.min(maxWidthPx, windowWidthPx - 32);
+var canUsePopover = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
+function placePanel(button, panelHeightPx, view) {
+	const belowPx = view.heightPx - windowMarginPx - (button.bottom + gapPx);
+	const abovePx = button.top - gapPx - windowMarginPx;
+	const goesBelow = panelHeightPx <= belowPx || belowPx >= abovePx;
+	const maxHeightPx = Math.max(goesBelow ? belowPx : abovePx, 0);
 	return {
-		top: anchor.bottom + gapBelowPx,
-		left: Math.max(windowMarginPx, Math.min(anchor.left, windowWidthPx - windowMarginPx - widthPx)),
-		maxWidth: widthPx
+		topPx: goesBelow ? button.bottom + gapPx : button.top - gapPx - Math.min(panelHeightPx, maxHeightPx),
+		leftPx: Math.max(windowMarginPx, Math.min(button.left, view.widthPx - windowMarginPx - panelWidthPx(view.widthPx))),
+		maxHeightPx
 	};
 }
+function Panel({ id, buttonRef, children }) {
+	const panelRef = useRef(null);
+	const contentRef = useRef(null);
+	useLayoutEffect(() => {
+		const panel = panelRef.current;
+		const content = contentRef.current;
+		const button = buttonRef.current;
+		if (!panel || !content || !button) return;
+		const inTopLayer = canUsePopover();
+		if (inTopLayer) panel.showPopover();
+		const place = () => {
+			const view = {
+				widthPx: document.documentElement.clientWidth,
+				heightPx: window.innerHeight
+			};
+			panel.style.maxWidth = `${String(panelWidthPx(view.widthPx))}px`;
+			const borderPx = panel.offsetHeight - panel.clientHeight;
+			const { topPx, leftPx, maxHeightPx } = placePanel(button.getBoundingClientRect(), panel.scrollHeight + borderPx, view);
+			panel.style.top = `${String(topPx)}px`;
+			panel.style.left = `${String(leftPx)}px`;
+			panel.style.maxHeight = `${String(maxHeightPx)}px`;
+		};
+		place();
+		const observer = new ResizeObserver(place);
+		observer.observe(content);
+		window.addEventListener("resize", place);
+		window.addEventListener("scroll", place, true);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener("resize", place);
+			window.removeEventListener("scroll", place, true);
+			if (inTopLayer) panel.hidePopover();
+		};
+	}, [buttonRef]);
+	return /* @__PURE__ */ jsx("div", {
+		ref: panelRef,
+		id,
+		popover: canUsePopover() ? "manual" : void 0,
+		role: "dialog",
+		"aria-labelledby": `${id}-button`,
+		className: Popover_module_default.panel,
+		children: /* @__PURE__ */ jsx("div", {
+			ref: contentRef,
+			className: Popover_module_default.content,
+			children
+		})
+	});
+}
 function Popover({ label, children }) {
-	const [place, setPlace] = useState();
+	const [open, setOpen] = useState(false);
 	const wrapRef = useRef(null);
+	const buttonRef = useRef(null);
 	const id = useId();
-	const open = place !== void 0;
 	useEffect(() => {
-		if (!open) return;
-		const close = () => {
-			setPlace(void 0);
+		const wrap = wrapRef.current;
+		if (!open || !wrap) return;
+		const isBeside = ({ target }) => target instanceof Node && !wrap.contains(target) && !target.contains(wrap);
+		const closeOnPressOutside = ({ target }) => {
+			if (target instanceof Node && !wrap.contains(target)) setOpen(false);
 		};
-		const replace = () => {
-			const rect = wrapRef.current?.getBoundingClientRect();
-			if (rect) setPlace(placeBelow(rect, window.innerWidth));
-		};
-		const closeIfOutside = (event) => {
-			if (!(event.target instanceof Node) || !wrapRef.current?.contains(event.target)) close();
+		const closeOnFocusBeside = (event) => {
+			if (isBeside(event)) setOpen(false);
 		};
 		const closeOnEscape = (event) => {
-			if (event.key === "Escape") close();
+			if (event.key !== "Escape" || event.isComposing || isBeside(event)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			buttonRef.current?.focus({ preventScroll: true });
+			setOpen(false);
 		};
-		window.addEventListener("resize", replace);
-		window.addEventListener("scroll", replace, true);
-		document.addEventListener("pointerdown", closeIfOutside);
-		document.addEventListener("keydown", closeOnEscape);
+		document.addEventListener("pointerdown", closeOnPressOutside);
+		document.addEventListener("focusin", closeOnFocusBeside);
+		document.addEventListener("keydown", closeOnEscape, true);
 		return () => {
-			window.removeEventListener("resize", replace);
-			window.removeEventListener("scroll", replace, true);
-			document.removeEventListener("pointerdown", closeIfOutside);
-			document.removeEventListener("keydown", closeOnEscape);
+			document.removeEventListener("pointerdown", closeOnPressOutside);
+			document.removeEventListener("focusin", closeOnFocusBeside);
+			document.removeEventListener("keydown", closeOnEscape, true);
 		};
 	}, [open]);
 	return /* @__PURE__ */ jsxs("span", {
 		ref: wrapRef,
 		className: cx(text_module_default.text, Popover_module_default.wrap),
 		children: [/* @__PURE__ */ jsx("button", {
+			ref: buttonRef,
+			id: `${id}-button`,
 			type: "button",
 			className: cx(linkClassName, Popover_module_default.button),
 			"aria-expanded": open,
 			"aria-controls": open ? id : void 0,
-			onClick: (event) => {
-				setPlace(open ? void 0 : placeBelow(event.currentTarget.getBoundingClientRect(), window.innerWidth));
+			onClick: () => {
+				setOpen(!open);
 			},
 			children: label
-		}), open && /* @__PURE__ */ jsx("div", {
+		}), open && /* @__PURE__ */ jsx(Panel, {
 			id,
-			role: "dialog",
-			className: Popover_module_default.panel,
-			style: place,
+			buttonRef,
 			children
 		})]
 	});
@@ -1586,6 +1640,7 @@ var rowName = (row) => {
 	contents.querySelector("[data-table-expand]")?.remove();
 	return contents.textContent.trim();
 };
+var isElement = (node) => node.nodeType === Node.ELEMENT_NODE;
 var px = (size) => `${String(size)}px`;
 function useScroller(stickyHeader) {
 	const frameRef = useRef(null);
@@ -1634,12 +1689,18 @@ function keepOneTabStop(body, isActive) {
 		}
 	}
 }
-function Table({ items, rowKey, columns, caption, stickyHeader = false, className, childItems, expandLabel = defaultExpandLabel, expandFrom = "start" }) {
+function Table({ items, rowKey, columns, caption, stickyHeader = false, className, childItems, expandLabel = defaultExpandLabel, expandFrom = "start", expandedKeys, onExpandedChange }) {
 	const hydrated = useHydrated();
-	const [expanded, setExpanded] = useState(() => /* @__PURE__ */ new Set());
+	const [ownExpanded, setOwnExpanded] = useState(() => /* @__PURE__ */ new Set());
+	const expanded = expandedKeys ?? ownExpanded;
 	const [chosenKey, setChosenKey] = useState();
-	const [announcement, setAnnouncement] = useState("");
+	const [request, setRequest] = useState();
+	const [announcement, setAnnouncement] = useState({
+		count: 0,
+		text: ""
+	});
 	const bodyRef = useRef(null);
+	const focusedKeyRef = useRef(void 0);
 	const { frameRef, scrollerRef } = useScroller(stickyHeader);
 	const id = useId();
 	const hintId = `${id}-hint`;
@@ -1648,16 +1709,17 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 	items.forEach((item, itemIndex) => {
 		const key = rowKey(item);
 		const children = childItems?.(item) ?? [];
+		const open = children.length > 0 && expanded.has(key);
 		rows.push({
 			item,
 			key,
 			positionInSet: itemIndex + 1,
 			setSize: items.length,
 			children,
+			open,
 			lastInGroup: false,
 			hiddenUntilExpanded: false
 		});
-		const open = expanded.has(key);
 		if (hydrated && !open) return;
 		children.forEach((child, index) => {
 			rows.push({
@@ -1667,16 +1729,25 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 				positionInSet: index + 1,
 				setSize: children.length,
 				children: [],
+				open: false,
 				lastInGroup: index === children.length - 1,
 				hiddenUntilExpanded: !open
 			});
 		});
 	});
+	if (request) {
+		setRequest(void 0);
+		if (rows.some((row) => row.key === request.key && row.open === request.open)) setAnnouncement({
+			count: announcement.count + 1,
+			text: request.announcement
+		});
+	}
 	const expandable = rows.some((row) => row.children.length > 0);
 	const caretColumn = expandable && expandFrom === "start";
 	const tree = expandable && hydrated;
 	const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
-	const activeKey = rows.some((row) => row.key === chosenKey) ? chosenKey : rows[0]?.key;
+	const isParentOf = (row, key) => row.children.some((child) => rowKey(child) === key);
+	const activeKey = (rows.find((row) => row.key === chosenKey) ?? (expandedKeys && rows.find((row) => isParentOf(row, chosenKey))) ?? rows[0])?.key;
 	useEffect(() => {
 		const body = bodyRef.current;
 		if (!body) return;
@@ -1686,10 +1757,12 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		}
 		const apply = () => {
 			keepOneTabStop(body, (key) => key === activeKey);
+			const focusedRow = [...body.rows].find((row) => row.dataset.rowKey === focusedKeyRef.current);
+			if (focusedRow && !focusedRow.contains(body.ownerDocument.activeElement)) focusedKeyRef.current = void 0;
 		};
 		apply();
 		const observer = new MutationObserver((records) => {
-			for (const { attributeName, target } of records) if (attributeName === "tabindex" && target instanceof Element) target.removeAttribute(originalTabIndex);
+			for (const { attributeName, target } of records) if (attributeName === "tabindex" && isElement(target)) target.removeAttribute(originalTabIndex);
 			apply();
 			observer.takeRecords();
 		});
@@ -1712,25 +1785,41 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		visibleRows,
 		tree
 	]);
-	const focusRow = (index) => {
+	const focusRow = (index, options) => {
 		const target = rows[index];
 		if (!target) return;
 		setChosenKey(target.key);
-		bodyRef.current?.rows[index]?.focus();
+		bodyRef.current?.rows[index]?.focus(options);
 	};
+	useEffect(() => {
+		const page = bodyRef.current?.ownerDocument;
+		const focusedKey = focusedKeyRef.current;
+		if (!page || focusedKey === void 0 || rows.some((row) => row.key === focusedKey)) return;
+		focusedKeyRef.current = void 0;
+		if (page.activeElement && page.activeElement !== page.body) return;
+		focusRow(rows.findIndex((row) => isParentOf(row, focusedKey)), { preventScroll: true });
+	});
 	const toggle = (row, index) => {
-		const open = !expanded.has(row.key);
+		const open = !row.open;
 		const next = new Set(expanded);
 		if (open) next.add(row.key);
 		else next.delete(row.key);
 		const rowElement = bodyRef.current?.rows[index];
-		const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
-		if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
-		setExpanded(next);
-		setAnnouncement(`${rowName(rowElement)}: ${countRows(row.children.length)} ${open ? "shown" : "hidden"}`);
+		if (expandedKeys === void 0) {
+			const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
+			if (!open && isParentOf(row, focusedKey)) focusRow(index);
+			setOwnExpanded(next);
+		}
+		onExpandedChange?.(next);
+		const name = rowName(rowElement);
+		const change = `${countRows(row.children.length)} ${open ? "shown" : "hidden"}`;
+		setRequest({
+			key: row.key,
+			open,
+			announcement: `${name}: ${change}`
+		});
 	};
 	const keyAction = (key, row, index) => {
-		const open = expanded.has(row.key);
 		const parentIndex = rows.findIndex((each) => each.key === row.parentKey);
 		const moveTo = (target) => target >= 0 && target < rows.length && target !== index ? () => {
 			focusRow(target);
@@ -1743,8 +1832,8 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 			case "ArrowUp": return moveTo(index - 1);
 			case "Home": return moveTo(0);
 			case "End": return moveTo(rows.length - 1);
-			case "ArrowRight": return open ? void 0 : toggleOwn;
-			case "ArrowLeft": return open ? toggleOwn : moveTo(parentIndex);
+			case "ArrowRight": return row.open ? void 0 : toggleOwn;
+			case "ArrowLeft": return row.open ? toggleOwn : moveTo(parentIndex);
 			case "Enter":
 			case " ": return toggleOwn;
 			default: return;
@@ -1775,7 +1864,7 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 	const expandButton = (row, index) => expandFrom === "cell" && row.children.length > 0 ? /* @__PURE__ */ jsxs("button", {
 		type: "button",
 		className: Table_module_default.expandButton,
-		"aria-expanded": expanded.has(row.key),
+		"aria-expanded": row.open,
 		"data-table-expand": "",
 		onClick: () => {
 			setChosenKey(row.key);
@@ -1811,11 +1900,15 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 								"aria-level": tree ? row.parentKey === void 0 ? 1 : 2 : void 0,
 								"aria-setsize": tree ? row.setSize : void 0,
 								"aria-posinset": tree ? row.positionInSet : void 0,
-								"aria-expanded": tree && row.children.length > 0 ? expanded.has(row.key) : void 0,
+								"aria-expanded": tree && row.children.length > 0 ? row.open : void 0,
 								"aria-describedby": tree && caretColumn && row.children.length > 0 ? expandLabelId(row.positionInSet) : void 0,
-								className: cx(Table_module_default.row, row.children.length > 0 && Table_module_default.parent, row.parentKey !== void 0 && Table_module_default.child, row.parentKey !== void 0 && !caretColumn && Table_module_default.flushChild, row.lastInGroup && Table_module_default.lastInGroup, expanded.has(row.key) && Table_module_default.open, row.hiddenUntilExpanded && Table_module_default.hiddenUntilExpanded),
+								className: cx(Table_module_default.row, row.children.length > 0 && Table_module_default.parent, row.parentKey !== void 0 && Table_module_default.child, row.parentKey !== void 0 && !caretColumn && Table_module_default.flushChild, row.lastInGroup && Table_module_default.lastInGroup, row.open && Table_module_default.open, row.hiddenUntilExpanded && Table_module_default.hiddenUntilExpanded),
 								onFocus: () => {
 									setChosenKey(row.key);
+									focusedKeyRef.current = row.key;
+								},
+								onBlur: ({ currentTarget }) => {
+									if (!currentTarget.contains(currentTarget.ownerDocument.activeElement)) focusedKeyRef.current = void 0;
 								},
 								onKeyDown: (event) => {
 									onKeyDown(event, row, index);
@@ -1835,7 +1928,7 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 			expandable && /* @__PURE__ */ jsx("div", {
 				className: Table_module_default.visuallyHidden,
 				role: "status",
-				children: announcement
+				children: announcement.text && /* @__PURE__ */ jsx("div", { children: announcement.text }, announcement.count)
 			}),
 			tree && /* @__PURE__ */ jsxs("div", {
 				hidden: true,

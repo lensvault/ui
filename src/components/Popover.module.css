@@ -19,12 +19,35 @@
 
   position: fixed;
   z-index: 50;
+  inset: auto;
   box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: max-content;
+  margin: 0;
   padding: var(--lv-gap-s) var(--lv-gap-m);
   border: 1px solid var(--lv-line);
   border-radius: var(--lv-radius);
   background: var(--lv-raised);
   box-shadow: var(--lv-shadow);
-  font-size: 14px;
+  color: var(--lv-ink);
+
+  /* The text around the popover, such as a table's heading, passes its style on to the panel. */
+  font: 400 14px/1.5 var(--lv-font);
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: start;
+  text-indent: 0;
+  text-shadow: none;
+  text-transform: none;
+  text-wrap: wrap;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: manual;
+}
+
+/* Holds its floats, so that one growing resizes it. */
+.content {
+  display: flow-root;
 }

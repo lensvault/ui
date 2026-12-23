@@ -29,6 +29,14 @@ export interface TableProps<T> {
   childItems?: (item: T) => readonly T[];
   expandLabel?: (item: T, children: readonly T[]) => string;
   expandFrom?: "start" | "cell";
+  expandedKeys?: ReadonlySet<string> | undefined;
+  onExpandedChange?: ((keys: ReadonlySet<string>) => void) | undefined;
+}
+
+interface ToggleRequest {
+  key: string;
+  open: boolean;
+  announcement: string;
 }
 
 interface Row<T> {
@@ -38,6 +46,7 @@ interface Row<T> {
   positionInSet: number;
   setSize: number;
   children: readonly T[];
+  open: boolean;
   lastInGroup: boolean;
   hiddenUntilExpanded: boolean;
 }
@@ -88,6 +97,9 @@ const rowName = (row: HTMLTableRowElement | undefined) => {
   contents.querySelector("[data-table-expand]")?.remove();
   return contents.textContent.trim();
 };
+
+// Each window has its own Element, so instanceof fails for a table shown in another one.
+const isElement = (node: Node): node is Element => node.nodeType === Node.ELEMENT_NODE;
 
 const px = (size: number) => `${String(size)}px`;
 
@@ -157,12 +169,17 @@ export function Table<T>({
   childItems,
   expandLabel = defaultExpandLabel,
   expandFrom = "start",
+  expandedKeys,
+  onExpandedChange,
 }: TableProps<T>) {
   const hydrated = useHydrated();
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const [ownExpanded, setOwnExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const expanded = expandedKeys ?? ownExpanded;
   const [chosenKey, setChosenKey] = useState<string>();
-  const [announcement, setAnnouncement] = useState("");
+  const [request, setRequest] = useState<ToggleRequest>();
+  const [announcement, setAnnouncement] = useState({ count: 0, text: "" });
   const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const focusedKeyRef = useRef<string>(undefined);
   const { frameRef, scrollerRef } = useScroller(stickyHeader);
   const id = useId();
   const hintId = `${id}-hint`;
@@ -172,16 +189,17 @@ export function Table<T>({
   items.forEach((item, itemIndex) => {
     const key = rowKey(item);
     const children = childItems?.(item) ?? [];
+    const open = children.length > 0 && expanded.has(key);
     rows.push({
       item,
       key,
       positionInSet: itemIndex + 1,
       setSize: items.length,
       children,
+      open,
       lastInGroup: false,
       hiddenUntilExpanded: false,
     });
-    const open = expanded.has(key);
     if (hydrated && !open) return;
     children.forEach((child, index) => {
       rows.push({
@@ -191,16 +209,29 @@ export function Table<T>({
         positionInSet: index + 1,
         setSize: children.length,
         children: [],
+        open: false,
         lastInGroup: index === children.length - 1,
         hiddenUntilExpanded: !open,
       });
     });
   });
+  // The site can refuse the visitor's change, so it is announced only if this render has made it.
+  if (request) {
+    setRequest(undefined);
+    if (rows.some((row) => row.key === request.key && row.open === request.open)) {
+      setAnnouncement({ count: announcement.count + 1, text: request.announcement });
+    }
+  }
   const expandable = rows.some((row) => row.children.length > 0);
   const caretColumn = expandable && expandFrom === "start";
   const tree = expandable && hydrated;
   const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
-  const activeKey = rows.some((row) => row.key === chosenKey) ? chosenKey : rows[0]?.key;
+  const isParentOf = (row: Row<T>, key: string | undefined) =>
+    row.children.some((child) => rowKey(child) === key);
+  const chosenRow =
+    rows.find((row) => row.key === chosenKey) ??
+    (expandedKeys && rows.find((row) => isParentOf(row, chosenKey)));
+  const activeKey = (chosenRow ?? rows[0])?.key;
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -211,13 +242,18 @@ export function Table<T>({
     }
     const apply = () => {
       keepOneTabStop(body, (key) => key === activeKey);
+      // React runs no onBlur when the control that has the focus is removed from a row.
+      const focusedRow = [...body.rows].find((row) => row.dataset.rowKey === focusedKeyRef.current);
+      if (focusedRow && !focusedRow.contains(body.ownerDocument.activeElement)) {
+        focusedKeyRef.current = undefined;
+      }
     };
     apply();
     // The table's own tabindex changes are dropped with takeRecords, so any left are the page's,
     // and its value becomes the one to restore.
     const observer = new MutationObserver((records) => {
       for (const { attributeName, target } of records) {
-        if (attributeName === "tabindex" && target instanceof Element) {
+        if (attributeName === "tabindex" && isElement(target)) {
           target.removeAttribute(originalTabIndex);
         }
       }
@@ -234,29 +270,47 @@ export function Table<T>({
     };
   }, [activeKey, visibleRows, tree]);
 
-  const focusRow = (index: number) => {
+  const focusRow = (index: number, options?: FocusOptions) => {
     const target = rows[index];
     if (!target) return;
     setChosenKey(target.key);
-    bodyRef.current?.rows[index]?.focus();
+    bodyRef.current?.rows[index]?.focus(options);
   };
 
+  // Closing a row removes the child that holds the focus, and React runs no onBlur for it. The focus
+  // may have gone elsewhere since, so it moves to the closed row only if it is nowhere, and without
+  // scrolling, as the visitor may have scrolled away.
+  useEffect(() => {
+    const page = bodyRef.current?.ownerDocument;
+    const focusedKey = focusedKeyRef.current;
+    if (!page || focusedKey === undefined || rows.some((row) => row.key === focusedKey)) return;
+    focusedKeyRef.current = undefined;
+    if (page.activeElement && page.activeElement !== page.body) return;
+    focusRow(
+      rows.findIndex((row) => isParentOf(row, focusedKey)),
+      { preventScroll: true },
+    );
+  });
+
   const toggle = (row: Row<T>, index: number) => {
-    const open = !expanded.has(row.key);
+    const open = !row.open;
     const next = new Set(expanded);
     if (open) next.add(row.key);
     else next.delete(row.key);
     const rowElement = bodyRef.current?.rows[index];
-    const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
-    if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
-    setExpanded(next);
-    setAnnouncement(
-      `${rowName(rowElement)}: ${countRows(row.children.length)} ${open ? "shown" : "hidden"}`,
-    );
+    if (expandedKeys === undefined) {
+      // Moving the focus before the row closes, not in the effect, decides where the page scrolls.
+      const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
+      if (!open && isParentOf(row, focusedKey)) focusRow(index);
+      setOwnExpanded(next);
+    }
+    onExpandedChange?.(next);
+    const name = rowName(rowElement);
+    const change = `${countRows(row.children.length)} ${open ? "shown" : "hidden"}`;
+    setRequest({ key: row.key, open, announcement: `${name}: ${change}` });
   };
 
   const keyAction = (key: string, row: Row<T>, index: number) => {
-    const open = expanded.has(row.key);
     const parentIndex = rows.findIndex((each) => each.key === row.parentKey);
     const moveTo = (target: number) =>
       target >= 0 && target < rows.length && target !== index
@@ -280,9 +334,9 @@ export function Table<T>({
       case "End":
         return moveTo(rows.length - 1);
       case "ArrowRight":
-        return open ? undefined : toggleOwn;
+        return row.open ? undefined : toggleOwn;
       case "ArrowLeft":
-        return open ? toggleOwn : moveTo(parentIndex);
+        return row.open ? toggleOwn : moveTo(parentIndex);
       case "Enter":
       case " ":
         return toggleOwn;
@@ -324,7 +378,7 @@ export function Table<T>({
       <button
         type="button"
         className={s.expandButton}
-        aria-expanded={expanded.has(row.key)}
+        aria-expanded={row.open}
         data-table-expand=""
         onClick={() => {
           setChosenKey(row.key);
@@ -370,7 +424,7 @@ export function Table<T>({
                 aria-level={tree ? (row.parentKey === undefined ? 1 : 2) : undefined}
                 aria-setsize={tree ? row.setSize : undefined}
                 aria-posinset={tree ? row.positionInSet : undefined}
-                aria-expanded={tree && row.children.length > 0 ? expanded.has(row.key) : undefined}
+                aria-expanded={tree && row.children.length > 0 ? row.open : undefined}
                 aria-describedby={
                   tree && caretColumn && row.children.length > 0
                     ? expandLabelId(row.positionInSet)
@@ -382,11 +436,18 @@ export function Table<T>({
                   row.parentKey !== undefined && s.child,
                   row.parentKey !== undefined && !caretColumn && s.flushChild,
                   row.lastInGroup && s.lastInGroup,
-                  expanded.has(row.key) && s.open,
+                  row.open && s.open,
                   row.hiddenUntilExpanded && s.hiddenUntilExpanded,
                 )}
                 onFocus={() => {
                   setChosenKey(row.key);
+                  focusedKeyRef.current = row.key;
+                }}
+                onBlur={({ currentTarget }) => {
+                  // Leaving the window blurs the row too, though it keeps the document's focus.
+                  if (!currentTarget.contains(currentTarget.ownerDocument.activeElement)) {
+                    focusedKeyRef.current = undefined;
+                  }
                 }}
                 onKeyDown={(event) => {
                   onKeyDown(event, row, index);
@@ -411,7 +472,8 @@ export function Table<T>({
       </div>
       {expandable && (
         <div className={s.visuallyHidden} role="status">
-          {announcement}
+          {/* A new element each time, as a screen reader says nothing if the text stays the same. */}
+          {announcement.text && <div key={announcement.count}>{announcement.text}</div>}
         </div>
       )}
       {tree && (

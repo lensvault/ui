@@ -9,10 +9,10 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 1. Install it at a tag:
 
    ```sh
-   pnpm add github:lensvault/ui#v0.12.0
+   pnpm add github:lensvault/ui#v0.13.0
    ```
 
-   (`npm install github:lensvault/ui#v0.12.0` works the same way.)
+   (`npm install github:lensvault/ui#v0.13.0` works the same way.)
 
 2. Define the site's theme. A missing token is a type error:
 
@@ -141,6 +141,7 @@ import { Table } from "@lensvault/ui";
 
 - `childItems` makes a row expandable: a caret at its start shows its children under it, with the same columns and the first cell indented. Children are the same kind of thing as their parent; a row's details go in a modal or on its own page instead. One level only, and every `rowKey` is unique across parents and children. The caret is for the mouse; `expandLabel` describes the row to screen readers. Without it the description is "2 more rows".
 - `expandFrom="cell"` moves the caret into the first column's cell, so rows keep no room for it at their start. The first column's `cell` gets a button as its second argument, only on a row that expands, and must show it: `cell: (lens, expandButton) => <>{lens.name} {expandButton}</>`. The button shows `expandLabel` with a small arrow, so word the label as text on the page ("2 other versions"). It is a real button, after the row in the tab order, and hidden without JavaScript. Children aren't indented; a line down their edge ties them to their parent, except in a window narrower than 600px, where they sit inside its card with no line.
+- The table keeps which rows are open. To keep that in the site instead, such as to open the same rows when a visitor comes back, pass `expandedKeys`, a set of `rowKey`s, and put the set `onExpandedChange` gives you back into it at once, in the callback and not in a React transition (screen readers would hear nothing), as with any value you hold for a control: a row opens or closes only once you do. Keys of rows that aren't in `items` are allowed and kept. Pass the same set on the server and in the first render in the browser. `onExpandedChange` alone just reports changes.
 - A table with expandable rows is one tab stop. ↑ and ↓ (and Home and End) move between rows, → expands, ← collapses or goes to the parent, Enter or Space toggles; when ← or → has nothing to do, it scrolls the table sideways. The controls of the focused row (links, buttons, fields, `summary`, editable text) come next in the tab order; those in other rows are taken out of it, including ones added later.
 - A table with expandable rows is a treegrid to screen readers: each row says its level, its place among its siblings and whether it is expanded, and the table describes the arrow keys. A table without them stays a plain table.
 - The server's HTML has every row expanded. With JavaScript on, CSS hides the children until their row is expanded, so it hydrates collapsed; without it, every row shows, the carets are hidden and the table is a plain table.
@@ -206,6 +207,17 @@ import { Gallery } from "@lensvault/ui";
 - The first picture is in the server's HTML and loads straight away, so it can be the page's largest paint. Nothing touches a browser API until someone uses the gallery.
 - Clicking the picture opens it enlarged in a `<dialog>`, with the largest file in its `srcSet`, loaded only then. Until that is ready the file from the frame shows in its place, at the same size, with a small spinner in the bottom left corner if it takes more than a moment; it stays if the largest fails to load. The picture fills the window, and ‹ and › are round buttons together at the bottom right, over the picture, in a wide window and on a phone alike; in a window no wider than 3:2, such as a phone's, it takes the full width, so it is never smaller than in the frame. ← and → step, and Escape, × or a click outside closes it. A picture bigger than it shows can be zoomed to 100%. With widths in its `srcSet` that is one pixel of its largest file (or of the one showing, if the largest had already failed) to one of the screen's, or the window's width if that is wider: a mouse looks round it by position, a finger drags it.
 - Opening and closing animate with the Web Animations API, except for visitors who ask for reduced motion. A browser that can't animate still opens and closes the view.
+
+`Popover` is a text button that opens a small panel, for a word that needs explaining:
+
+```tsx
+import { Popover } from "@lensvault/ui";
+
+<Popover label="Largest magnification">How big something looks on the sensor.</Popover>;
+```
+
+- The panel opens below the button, or above it when only that has room. One too tall for either side scrolls inside itself. It lies over everything on the page, so nothing moves.
+- It closes from its button, on a press outside, when the focus moves to something beside it, and on Escape, which gives the focus back to the button and leaves a dialog around it open. Escape pressed in something beside it, such as a search field, is left to that. Its `label` names the panel to screen readers.
 
 ## How it ships
 

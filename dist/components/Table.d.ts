@@ -15,5 +15,7 @@ export interface TableProps<T> {
     childItems?: (item: T) => readonly T[];
     expandLabel?: (item: T, children: readonly T[]) => string;
     expandFrom?: "start" | "cell";
+    expandedKeys?: ReadonlySet<string> | undefined;
+    onExpandedChange?: ((keys: ReadonlySet<string>) => void) | undefined;
 }
-export declare function Table<T>({ items, rowKey, columns, caption, stickyHeader, className, childItems, expandLabel, expandFrom, }: TableProps<T>): import("react").JSX.Element;
+export declare function Table<T>({ items, rowKey, columns, caption, stickyHeader, className, childItems, expandLabel, expandFrom, expandedKeys, onExpandedChange, }: TableProps<T>): import("react").JSX.Element;
