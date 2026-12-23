@@ -824,6 +824,51 @@ describe("Table whose site keeps the open rows", () => {
     expect(screen.getByRole("textbox")).toHaveFocus();
   });
 
+  it("leaves the focus nowhere if the control that had it was removed before the site closed its row", async () => {
+    const { rerender } = render(table({ expandedKeys: new Set([parentKey]) }));
+    act(() => {
+      screen.getByRole("link", { name: "Camera House kit" }).focus();
+    });
+    await act(async () => {
+      rerender(table({ expandedKeys: new Set([parentKey]), columns: offerColumns.slice(1) }));
+      await Promise.resolve();
+    });
+    expect(document.body).toHaveFocus();
+    rerender(table({ expandedKeys: new Set(), columns: offerColumns.slice(1) }));
+    expect(document.body).toHaveFocus();
+  });
+
+  it("leaves the focus nowhere if that control removed itself, without the table rendering", async () => {
+    const Dismiss = () => {
+      const [shown, setShown] = useState(true);
+      const hide = () => {
+        setShown(false);
+      };
+      return (
+        shown && (
+          <button type="button" onClick={hide}>
+            Dismiss
+          </button>
+        )
+      );
+    };
+    const columns = [{ id: "dismiss", header: "Dismiss", cell: () => <Dismiss /> }];
+    const { rerender } = render(table({ expandedKeys: new Set([parentKey]), columns }));
+    await userEvent.setup().click(within(bodyRows()[1] ?? document.body).getByRole("button"));
+    expect(document.body).toHaveFocus();
+    rerender(table({ expandedKeys: new Set(), columns }));
+    expect(document.body).toHaveFocus();
+  });
+
+  it("moves the focus to a row the site closes in the update that removes the control that had it", () => {
+    const { rerender } = render(table({ expandedKeys: new Set([parentKey]) }));
+    act(() => {
+      screen.getByRole("link", { name: "Camera House kit" }).focus();
+    });
+    rerender(table({ expandedKeys: new Set(), columns: offerColumns.slice(1) }));
+    expect(bodyRows()[0]).toHaveFocus();
+  });
+
   it("leaves the focus to a field that takes it as the row closes", () => {
     const { rerender } = render(<>{table({ expandedKeys: new Set([parentKey]) })}</>);
     focusRow(1);

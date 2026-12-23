@@ -242,6 +242,11 @@ export function Table<T>({
     }
     const apply = () => {
       keepOneTabStop(body, (key) => key === activeKey);
+      // React runs no onBlur when the control that has the focus is removed from a row.
+      const focusedRow = [...body.rows].find((row) => row.dataset.rowKey === focusedKeyRef.current);
+      if (focusedRow && !focusedRow.contains(body.ownerDocument.activeElement)) {
+        focusedKeyRef.current = undefined;
+      }
     };
     apply();
     // The table's own tabindex changes are dropped with takeRecords, so any left are the page's,

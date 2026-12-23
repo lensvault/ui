@@ -1703,6 +1703,8 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		}
 		const apply = () => {
 			keepOneTabStop(body, (key) => key === activeKey);
+			const focusedRow = [...body.rows].find((row) => row.dataset.rowKey === focusedKeyRef.current);
+			if (focusedRow && !focusedRow.contains(body.ownerDocument.activeElement)) focusedKeyRef.current = void 0;
 		};
 		apply();
 		const observer = new MutationObserver((records) => {
