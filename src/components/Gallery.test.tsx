@@ -514,6 +514,14 @@ describe("Gallery loading the largest file", () => {
     expect(big()).toHaveAttribute("srcset", "/a@2x.jpg 2x");
   });
 
+  it("passes over a malformed address in the srcSet", () => {
+    const srcSet = `https://[bad/a.jpg 320w, ${side.srcSet ?? ""}`;
+    render(<Gallery pictures={[{ ...side, srcSet }]} label="Photos" />);
+    fireEvent.load(galleryPicture());
+    fireEvent.click(enlarge());
+    expect(big()).toHaveAttribute("srcset", "/side-640.jpg 640w");
+  });
+
   it("zooms to the largest file's own width, or the window's if that is wider, before it has loaded", async () => {
     openLoaded();
     fireEvent.click(big());

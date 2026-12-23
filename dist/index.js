@@ -774,8 +774,13 @@ function hideDialog(dialog) {
 function commitNow(update) {
 	flushSync(update);
 }
+function resolved(url) {
+	const link = document.createElement("a");
+	link.href = url;
+	return link.href;
+}
 function fileIn(img, files) {
-	return files.find(({ url }) => new URL(url, img.baseURI).href === img.currentSrc);
+	return files.find(({ url }) => resolved(url) === img.currentSrc);
 }
 function sharpWidthPx(file) {
 	return file?.widthPx === void 0 ? void 0 : file.widthPx / window.devicePixelRatio;

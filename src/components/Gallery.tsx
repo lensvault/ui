@@ -90,8 +90,15 @@ function commitNow(update: () => void) {
   flushSync(update);
 }
 
+// A link resolves an address as an image does, and unlike `URL` doesn't throw on a malformed one.
+function resolved(url: string): string {
+  const link = document.createElement("a");
+  link.href = url;
+  return link.href;
+}
+
 function fileIn(img: HTMLImageElement, files: readonly PictureFile[]): PictureFile | undefined {
-  return files.find(({ url }) => new URL(url, img.baseURI).href === img.currentSrc);
+  return files.find(({ url }) => resolved(url) === img.currentSrc);
 }
 
 // One pixel of the file to one of the screen's: any larger shows no more of it.
