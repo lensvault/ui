@@ -1641,7 +1641,10 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 	const expanded = expandedKeys ?? ownExpanded;
 	const [chosenKey, setChosenKey] = useState();
 	const [request, setRequest] = useState();
-	const [announcement, setAnnouncement] = useState("");
+	const [announcement, setAnnouncement] = useState({
+		count: 0,
+		text: ""
+	});
 	const bodyRef = useRef(null);
 	const focusedKeyRef = useRef(void 0);
 	const { frameRef, scrollerRef } = useScroller(stickyHeader);
@@ -1680,7 +1683,10 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 	});
 	if (request) {
 		setRequest(void 0);
-		if (rows.some((row) => row.key === request.key && row.open === request.open)) setAnnouncement(request.announcement);
+		if (rows.some((row) => row.key === request.key && row.open === request.open)) setAnnouncement({
+			count: announcement.count + 1,
+			text: request.announcement
+		});
 	}
 	const expandable = rows.some((row) => row.children.length > 0);
 	const caretColumn = expandable && expandFrom === "start";
@@ -1865,7 +1871,7 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 			expandable && /* @__PURE__ */ jsx("div", {
 				className: Table_module_default.visuallyHidden,
 				role: "status",
-				children: announcement
+				children: announcement.text && /* @__PURE__ */ jsx("div", { children: announcement.text }, announcement.count)
 			}),
 			tree && /* @__PURE__ */ jsxs("div", {
 				hidden: true,

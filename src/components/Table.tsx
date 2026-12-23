@@ -177,7 +177,7 @@ export function Table<T>({
   const expanded = expandedKeys ?? ownExpanded;
   const [chosenKey, setChosenKey] = useState<string>();
   const [request, setRequest] = useState<ToggleRequest>();
-  const [announcement, setAnnouncement] = useState("");
+  const [announcement, setAnnouncement] = useState({ count: 0, text: "" });
   const bodyRef = useRef<HTMLTableSectionElement>(null);
   const focusedKeyRef = useRef<string>(undefined);
   const { frameRef, scrollerRef } = useScroller(stickyHeader);
@@ -219,7 +219,7 @@ export function Table<T>({
   if (request) {
     setRequest(undefined);
     if (rows.some((row) => row.key === request.key && row.open === request.open)) {
-      setAnnouncement(request.announcement);
+      setAnnouncement({ count: announcement.count + 1, text: request.announcement });
     }
   }
   const expandable = rows.some((row) => row.children.length > 0);
@@ -458,7 +458,8 @@ export function Table<T>({
       </div>
       {expandable && (
         <div className={s.visuallyHidden} role="status">
-          {announcement}
+          {/* A new element each time, as a screen reader says nothing if the text stays the same. */}
+          {announcement.text && <div key={announcement.count}>{announcement.text}</div>}
         </div>
       )}
       {tree && (

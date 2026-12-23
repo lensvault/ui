@@ -709,11 +709,19 @@ describe("Table whose site keeps the open rows", () => {
       );
     }
     render(<Site />);
+    const status = screen.getByRole("status");
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(status, { childList: true, subtree: true, characterData: true });
     press("ArrowRight");
-    expect(screen.getByRole("status")).toHaveTextContent("Camera House: 2 rows shown");
+    expect(status).toHaveTextContent("Camera House: 2 rows shown");
+    expect(observer.takeRecords()).not.toHaveLength(0);
     await user.click(screen.getByRole("button", { name: "Close all" }));
     expect(bodyRows()).toHaveLength(2);
-    expect(screen.getByRole("status")).toHaveTextContent("Camera House: 2 rows shown");
+    expect(observer.takeRecords()).toHaveLength(0);
+    press("ArrowRight");
+    expect(status).toHaveTextContent("Camera House: 2 rows shown");
+    expect(observer.takeRecords()).not.toHaveLength(0);
+    expect(screen.getByRole("status")).toBe(status);
   });
 
   it("says nothing and leaves the focus when the site refuses a change, even if it makes it later", () => {
