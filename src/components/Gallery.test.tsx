@@ -579,6 +579,33 @@ describe("Gallery loading the largest file", () => {
     expect(big().parentElement).toHaveAttribute("data-full", "false");
   });
 
+  it("fades the corner spinner with the buttons on closing, even one that starts as it closes", async () => {
+    const animate = vi.fn(() => {
+      throw new Error("Can't animate this");
+    });
+    Element.prototype.animate = animate;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 300 }),
+    );
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    try {
+      openLoaded();
+      await wait(300);
+      const corner = larger()?.parentElement;
+      animate.mockClear();
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
+      expect(animate.mock.contexts).toContain(corner);
+      await wait(0);
+      expect(larger()).toBeNull();
+      expect(corner).toBeEmptyDOMElement();
+      expect(corner).toBeInTheDocument();
+      expect(corner).toHaveStyle({ display: "none" });
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "animate");
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("counts the screen's own pixels, so a sharp screen isn't zoomed past what the file holds", () => {
     vi.stubGlobal("devicePixelRatio", 2);
     vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(700);

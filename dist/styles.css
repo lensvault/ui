@@ -415,6 +415,10 @@
   pointer-events: none;
 }
 
+.lv-Gallery-loadingLarger:empty {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lv-Gallery-loadingLarger > [role="status"] {
     animation: lv-Gallery-breathe 2s ease-in-out infinite alternate;

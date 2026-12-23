@@ -211,7 +211,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
         timing,
       ),
       ...tryAnimate(dialog, { backgroundColor: ends("transparent", cover) }, timing),
-      ...[...dialog.querySelectorAll("button:not(:disabled)")].flatMap((control) =>
+      ...[...dialog.querySelectorAll("button:not(:disabled), [data-fades]")].flatMap((control) =>
         tryAnimate(control, controls, timing),
       ),
     ];
@@ -484,11 +484,11 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
               }}
             />
           </div>
-          {enlargedFile !== undefined && large === "slow" && (
-            <span className={s.loadingLarger}>
+          <span className={s.loadingLarger} data-fades>
+            {enlargedFile !== undefined && large === "slow" && (
               <Spinner label="Loading a larger picture" />
-            </span>
-          )}
+            )}
+          </span>
           {arrows}
         </div>
       </dialog>

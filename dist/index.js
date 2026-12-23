@@ -863,7 +863,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 		return [
 			...tryAnimate(img, { transform: ends(moveOnto(from, to), fullRect ? moveOnto(fullRect, to) : "none") }, timing),
 			...tryAnimate(dialog, { backgroundColor: ends("transparent", cover) }, timing),
-			...[...dialog.querySelectorAll("button:not(:disabled)")].flatMap((control) => tryAnimate(control, controls, timing))
+			...[...dialog.querySelectorAll("button:not(:disabled), [data-fades]")].flatMap((control) => tryAnimate(control, controls, timing))
 		];
 	};
 	const open = () => {
@@ -1090,9 +1090,10 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 								}
 							}, picture.src)]
 						}),
-						enlargedFile !== void 0 && large === "slow" && /* @__PURE__ */ jsx("span", {
+						/* @__PURE__ */ jsx("span", {
 							className: Gallery_module_default.loadingLarger,
-							children: /* @__PURE__ */ jsx(Spinner, { label: "Loading a larger picture" })
+							"data-fades": true,
+							children: enlargedFile !== void 0 && large === "slow" && /* @__PURE__ */ jsx(Spinner, { label: "Loading a larger picture" })
 						}),
 						arrows
 					]

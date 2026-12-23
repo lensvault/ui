@@ -58,6 +58,10 @@
   pointer-events: none;
 }
 
+.loadingLarger:empty {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .loadingLarger > [role="status"] {
     animation: breathe 2s ease-in-out infinite alternate;
