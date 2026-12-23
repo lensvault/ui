@@ -1383,11 +1383,13 @@ function placePanel(button, panelHeightPx, view) {
 }
 function Panel({ id, buttonRef, children }) {
 	const panelRef = useRef(null);
+	const contentRef = useRef(null);
 	useLayoutEffect(() => {
+		const panel = panelRef.current;
+		const content = contentRef.current;
+		const button = buttonRef.current;
+		if (!panel || !content || !button) return;
 		const place = () => {
-			const panel = panelRef.current;
-			const button = buttonRef.current;
-			if (!panel || !button) return;
 			panel.style.maxWidth = `${String(panelWidthPx(window.innerWidth))}px`;
 			const borderPx = panel.offsetHeight - panel.clientHeight;
 			const { topPx, leftPx, maxHeightPx } = placePanel(button.getBoundingClientRect(), panel.scrollHeight + borderPx, {
@@ -1399,9 +1401,12 @@ function Panel({ id, buttonRef, children }) {
 			panel.style.maxHeight = `${String(maxHeightPx)}px`;
 		};
 		place();
+		const observer = new ResizeObserver(place);
+		observer.observe(content);
 		window.addEventListener("resize", place);
 		window.addEventListener("scroll", place, true);
 		return () => {
+			observer.disconnect();
 			window.removeEventListener("resize", place);
 			window.removeEventListener("scroll", place, true);
 		};
@@ -1412,7 +1417,10 @@ function Panel({ id, buttonRef, children }) {
 		role: "dialog",
 		"aria-labelledby": `${id}-button`,
 		className: Popover_module_default.panel,
-		children
+		children: /* @__PURE__ */ jsx("div", {
+			ref: contentRef,
+			children
+		})
 	});
 }
 function Popover({ label, children }) {

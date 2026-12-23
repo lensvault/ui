@@ -1,6 +1,6 @@
 import { createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { placePanel, Popover } from "./Popover.js";
 
 describe("Popover", () => {
@@ -78,6 +78,50 @@ describe("Popover", () => {
     await userEvent.click(screen.getByRole("button", { name: "Details" }));
     const panel = getComputedStyle(screen.getByRole("dialog"));
     expect(panel.getPropertyValue("--table-heading-top").trim()).toBe("0");
+  });
+});
+
+describe("Popover's place", () => {
+  const stubBox = (element: Element, box: { x: number; y: number; height: number }) =>
+    vi
+      .spyOn(element, "getBoundingClientRect")
+      .mockImplementation(() => new DOMRect(box.x, box.y, 100, box.height));
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("follows its content's size, so a panel above its button stays just above it", async () => {
+    let resizeContent: () => void = () => undefined;
+    const observed: Element[] = [];
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resizeContent = callback;
+        }
+        observe = (element: Element) => observed.push(element);
+        disconnect = disconnect;
+      },
+    );
+    const panelHeight = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get");
+    panelHeight.mockReturnValue(100);
+    render(<Popover label="Details">Panel text</Popover>);
+    const button = screen.getByRole("button", { name: "Details" });
+    stubBox(button, { x: 40, y: 700, height: 20 });
+    await userEvent.click(button);
+    const panel = screen.getByRole("dialog");
+    expect(panel).toHaveStyle({ top: "594px" });
+    expect(observed).toEqual([screen.getByText("Panel text")]);
+    expect(observed).not.toContain(panel);
+
+    panelHeight.mockReturnValue(300);
+    resizeContent();
+    expect(panel).toHaveStyle({ top: "394px" });
+    await userEvent.click(button);
+    expect(disconnect).toHaveBeenCalledOnce();
   });
 });
 

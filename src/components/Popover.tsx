@@ -52,12 +52,14 @@ function Panel({
   children: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const content = contentRef.current;
+    const button = buttonRef.current;
+    if (!panel || !content || !button) return;
     const place = () => {
-      const panel = panelRef.current;
-      const button = buttonRef.current;
-      if (!panel || !button) return;
       panel.style.maxWidth = `${String(panelWidthPx(window.innerWidth))}px`;
       const borderPx = panel.offsetHeight - panel.clientHeight;
       const { topPx, leftPx, maxHeightPx } = placePanel(
@@ -70,9 +72,13 @@ function Panel({
       panel.style.maxHeight = `${String(maxHeightPx)}px`;
     };
     place();
+    // The content, not the panel, as placing the panel changes the panel's own height.
+    const observer = new ResizeObserver(place);
+    observer.observe(content);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
@@ -80,7 +86,7 @@ function Panel({
 
   return (
     <div ref={panelRef} id={id} role="dialog" aria-labelledby={`${id}-button`} className={s.panel}>
-      {children}
+      <div ref={contentRef}>{children}</div>
     </div>
   );
 }
