@@ -208,6 +208,17 @@ import { Gallery } from "@lensvault/ui";
 - Clicking the picture opens it enlarged in a `<dialog>`, with the largest file in its `srcSet`, loaded only then. Until that is ready the file from the frame shows in its place, at the same size, with a small spinner in the bottom left corner if it takes more than a moment; it stays if the largest fails to load. The picture fills the window, and ‹ and › are round buttons together at the bottom right, over the picture, in a wide window and on a phone alike; in a window no wider than 3:2, such as a phone's, it takes the full width, so it is never smaller than in the frame. ← and → step, and Escape, × or a click outside closes it. A picture bigger than it shows can be zoomed to 100%. With widths in its `srcSet` that is one pixel of its largest file (or of the one showing, if the largest had already failed) to one of the screen's, or the window's width if that is wider: a mouse looks round it by position, a finger drags it.
 - Opening and closing animate with the Web Animations API, except for visitors who ask for reduced motion. A browser that can't animate still opens and closes the view.
 
+`Popover` is a text button that opens a small panel, for a word that needs explaining:
+
+```tsx
+import { Popover } from "@lensvault/ui";
+
+<Popover label="Largest magnification">How big something looks on the sensor.</Popover>;
+```
+
+- The panel opens below the button, or above it when only that has room. One too tall for either side scrolls inside itself. It lies over the page, so nothing moves.
+- It closes from its button, on a press outside, and on Escape, which gives the focus back to the button and leaves a dialog around it open. Escape pressed in something beside it, such as a search field or a dialog opened over it, is left to that. Its `label` names the panel to screen readers.
+
 ## How it ships
 
 The built package (`dist/`: JavaScript, type declarations and `styles.css`) is committed. pnpm 10 won't run a git dependency's build script unless every site adds it to `onlyBuiltDependencies`, and building on install would also pull in all the dev tools. CI fails if `dist/` doesn't match a fresh build, so run `pnpm bundle` and commit `dist/` with each change. The script is deliberately not called `build`, because npm prepares (installs the dev tools of) any git dependency with a `build`, `prepare` or install script.

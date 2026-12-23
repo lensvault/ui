@@ -5,9 +5,14 @@ import { describe, expect, it } from "vitest";
 describe("Popover.module.css", () => {
   const css = readFileSync(join(import.meta.dirname, "Popover.module.css"), "utf8");
   const button = /\.button \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  const panel = /\.panel \{([^}]*)\}/.exec(css)?.[1] ?? "";
 
   it("inherits the whole font so the button keeps the text's line height", () => {
     expect(button).toMatch(/font: inherit;/);
+  });
+
+  it("sets the panel's whole font, so it isn't bold or italic from the text around it", () => {
+    expect(panel).toMatch(/font: 400 14px\/1\.5 var\(--lv-font\);/);
   });
 
   it("keeps the 14px size after inheriting the font", () => {
