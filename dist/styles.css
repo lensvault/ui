@@ -397,7 +397,7 @@
   place-items: center;
 }
 
-.lv-Gallery-viewer img:not([src]) {
+.lv-Gallery-viewer img:not([src], [srcset]) {
   visibility: hidden;
 }
 

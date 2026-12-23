@@ -40,7 +40,7 @@
   place-items: center;
 }
 
-.viewer img:not([src]) {
+.viewer img:not([src], [srcset]) {
   visibility: hidden;
 }
 

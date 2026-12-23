@@ -33,6 +33,15 @@ describe("Gallery.module.css", () => {
     expect(/\.prev \{([^}]*)\}/.exec(css)?.[1]).toMatch(/right: calc\(.*var\(--arrow-size\)\);/);
   });
 
+  it("hides the enlarged picture only while it has no file, given either way", () => {
+    const hidden = /\n(\.viewer img:not[^{]*) \{\s*visibility: hidden;/.exec(css)?.[1] ?? "";
+    const viewer = document.createElement("div");
+    viewer.className = "viewer";
+    viewer.innerHTML =
+      '<img alt="none"><img alt="src" src="/a.jpg"><img alt="set" srcset="/a.jpg 2x">';
+    expect([...viewer.querySelectorAll(hidden)]).toEqual([viewer.firstElementChild]);
+  });
+
   it("keeps the spinner for a larger picture small, in a corner, out of the pointer's way", () => {
     const corner = /\n\.loadingLarger \{([^}]*)\}/.exec(css)?.[1] ?? "";
     for (const rule of ["position: absolute;", "bottom: ", "left: ", "pointer-events: none;"]) {

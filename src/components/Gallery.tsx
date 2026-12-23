@@ -149,7 +149,9 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
 
   // Only once open: a server has no screen to ask.
   const fullWidthPx = opened ? sharpWidthPx(large === "failed" ? loadedFile : largest) : undefined;
-  const enlargedFile = large === "ready" ? largest : loadedFile;
+  const fallbackFile = large === "failed" ? { url: picture.src } : undefined;
+  const enlargedFile: PictureFile | undefined =
+    large === "ready" ? largest : (loadedFile ?? fallbackFile);
   const settle = (img: HTMLImageElement) => {
     const file = img.naturalWidth > 0 ? fileIn(img, files) : undefined;
     setSettled((all) =>
@@ -466,11 +468,11 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
               updateCanFull();
             }}
           >
-            {enlargedFile === undefined && large !== "failed" && spinner}
+            {enlargedFile === undefined && spinner}
             <img
               key={picture.src}
               ref={bigRef}
-              src={enlargedFile?.url ?? (large === "failed" ? picture.src : undefined)}
+              src={enlargedFile?.srcSet === undefined ? enlargedFile?.url : undefined}
               srcSet={enlargedFile?.srcSet}
               sizes={enlargedFile?.widthPx === undefined ? undefined : "100vw"}
               style={

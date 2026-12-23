@@ -417,6 +417,7 @@ describe("Gallery loading the largest file", () => {
     openLoaded();
     expect(big()).toHaveAttribute("srcset", "/side-640.jpg 640w");
     expect(big()).toHaveAttribute("sizes", "100vw");
+    expect(big()).not.toHaveAttribute("src");
     expect(loading()).toBeNull();
     await wait(300);
     expect(larger()).toBeInTheDocument();
@@ -461,6 +462,7 @@ describe("Gallery loading the largest file", () => {
     expect(larger()).toBeNull();
     expect(loading()).toBeInTheDocument();
     expect(big()).not.toHaveAttribute("src");
+    expect(big()).not.toHaveAttribute("srcset");
     fireEvent.load(galleryPicture());
     expect(big()).toHaveAttribute("srcset", "/top-640.jpg 640w");
     expect(loading()).toBeNull();
@@ -512,6 +514,7 @@ describe("Gallery loading the largest file", () => {
     expect(big()).toHaveAttribute("src", "/a.jpg");
     await settle(0, "finish");
     expect(big()).toHaveAttribute("srcset", "/a@2x.jpg 2x");
+    expect(big()).not.toHaveAttribute("src");
   });
 
   it("passes over a malformed address in the srcSet", () => {

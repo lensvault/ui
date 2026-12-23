@@ -817,7 +817,8 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 	const large = useLargeFile(largest?.url, opened && !isLargest);
 	if (!picture) return null;
 	const fullWidthPx = opened ? sharpWidthPx(large === "failed" ? loadedFile : largest) : void 0;
-	const enlargedFile = large === "ready" ? largest : loadedFile;
+	const fallbackFile = large === "failed" ? { url: picture.src } : void 0;
+	const enlargedFile = large === "ready" ? largest : loadedFile ?? fallbackFile;
 	const settle = (img) => {
 		const file = img.naturalWidth > 0 ? fileIn(img, files) : void 0;
 		setSettled((all) => all.has(picture.src) && all.get(picture.src)?.url === file?.url ? all : new Map(all).set(picture.src, file));
@@ -1077,9 +1078,9 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 								if (atFull && event.pointerType === "mouse") lookAt(event.clientX, event.clientY, event.currentTarget);
 								updateCanFull();
 							},
-							children: [enlargedFile === void 0 && large !== "failed" && spinner, /* @__PURE__ */ jsx("img", {
+							children: [enlargedFile === void 0 && spinner, /* @__PURE__ */ jsx("img", {
 								ref: bigRef,
-								src: enlargedFile?.url ?? (large === "failed" ? picture.src : void 0),
+								src: enlargedFile?.srcSet === void 0 ? enlargedFile?.url : void 0,
 								srcSet: enlargedFile?.srcSet,
 								sizes: enlargedFile?.widthPx === void 0 ? void 0 : "100vw",
 								style: atFull && fullWidthPx !== void 0 ? { width: `max(100vw, ${String(fullWidthPx)}px)` } : void 0,
