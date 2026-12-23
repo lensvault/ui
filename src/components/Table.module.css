@@ -193,6 +193,19 @@
   box-shadow: inset 2px 0 var(--lv-muted);
 }
 
+/* Forced colours drop box shadows but keep borders, in the system's text colour. */
+@media (forced-colors: active) and (width >= 600px) {
+  .flushChild > td:first-child::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-left: 2px solid;
+    content: "";
+    pointer-events: none;
+  }
+}
+
 .row:focus-visible {
   outline: 2px solid transparent;
   outline-offset: -2px;

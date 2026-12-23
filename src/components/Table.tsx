@@ -80,10 +80,13 @@ const caretIcon = (
 );
 
 const rowName = (row: HTMLTableRowElement | undefined) => {
-  const cell = row?.cells[0]?.cloneNode(true);
-  if (!(cell instanceof Element)) return "";
-  cell.querySelector("[data-table-expand]")?.remove();
-  return cell.textContent.trim();
+  const cell = row?.cells[0];
+  if (!cell) return "";
+  const range = cell.ownerDocument.createRange();
+  range.selectNodeContents(cell);
+  const contents = range.cloneContents();
+  contents.querySelector("[data-table-expand]")?.remove();
+  return contents.textContent.trim();
 };
 
 const px = (size: number) => `${String(size)}px`;

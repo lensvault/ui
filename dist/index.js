@@ -1450,10 +1450,13 @@ var caretIcon = /* @__PURE__ */ jsx("svg", {
 	})
 });
 var rowName = (row) => {
-	const cell = row?.cells[0]?.cloneNode(true);
-	if (!(cell instanceof Element)) return "";
-	cell.querySelector("[data-table-expand]")?.remove();
-	return cell.textContent.trim();
+	const cell = row?.cells[0];
+	if (!cell) return "";
+	const range = cell.ownerDocument.createRange();
+	range.selectNodeContents(cell);
+	const contents = range.cloneContents();
+	contents.querySelector("[data-table-expand]")?.remove();
+	return contents.textContent.trim();
 };
 var px = (size) => `${String(size)}px`;
 function useScroller(stickyHeader) {

@@ -48,4 +48,14 @@ describe("Table.module.css", () => {
   it("centres the first heading on the caret's space, level with the other headings", () => {
     expect(css).toMatch(/\n\.table thead \.lead \{\s*align-items: center;\s*\}/);
   });
+
+  it("ties child rows to their parent in forced colours, which drop shadows, with a line that takes no room and isn't on cards", () => {
+    const forced =
+      /\n@media \(forced-colors: active\) and \(width >= 600px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ??
+      "";
+    const line = /\.flushChild > td:first-child::before \{([^}]*)\}/.exec(forced)?.[1] ?? "";
+    expect(line).toMatch(/position: absolute;/);
+    expect(line).toMatch(/border-left: 2px solid;/);
+    expect(css.match(/\.flushChild[^{]*::before/g)).toHaveLength(1);
+  });
 });

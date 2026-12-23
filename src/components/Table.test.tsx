@@ -577,4 +577,22 @@ describe("Table that expands from a cell", () => {
     expect(screen.getByRole("status").textContent).toBe("Camera House: 2 rows shown");
     expect(button()).toBeInTheDocument();
   });
+
+  it("names the row it announces when the table is in another window's document", async () => {
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    try {
+      const frameDocument = frame.contentDocument;
+      if (!frameDocument) throw new Error("The iframe has no document");
+      const user = userEvent.setup({ document: frameDocument });
+      const { getByRole, unmount } = render(cellTable(), {
+        container: frameDocument.body.appendChild(frameDocument.createElement("div")),
+        baseElement: frameDocument.body,
+      });
+      await user.click(getByRole("button", { name: "2 other offers" }));
+      expect(getByRole("status").textContent).toBe("Camera House: 2 rows shown");
+      unmount();
+    } finally {
+      frame.remove();
+    }
+  });
 });
