@@ -150,7 +150,8 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
 
   // Only once open: a server has no screen to ask.
   const fullWidthPx = opened ? sharpWidthPx(large === "failed" ? loadedFile : largest) : undefined;
-  const fallbackFile = large === "failed" ? { url: picture.src } : undefined;
+  const fallbackFile =
+    large === "failed" && settled.has(picture.src) ? { url: picture.src } : undefined;
   const enlargedFile: PictureFile | undefined =
     large === "ready" ? largest : (loadedFile ?? fallbackFile);
   const settle = (img: HTMLImageElement) => {

@@ -489,6 +489,20 @@ describe("Gallery loading the largest file", () => {
     expect(big()).toHaveAttribute("src", "/side-640.jpg");
   });
 
+  it("keeps the spinner when the largest file fails before the frame's has settled", async () => {
+    render(<Gallery pictures={[{ ...side, src: "/unlisted.jpg" }]} label="Photos" />);
+    fireEvent.click(enlarge());
+    await settle(0, "fail");
+    expect(loading()).toBeInTheDocument();
+    expect(big()).not.toHaveAttribute("src");
+    vi.spyOn(HTMLImageElement.prototype, "currentSrc", "get").mockReturnValue(
+      new URL("/side-640.jpg", document.baseURI).href,
+    );
+    fireEvent.load(galleryPicture());
+    expect(loading()).toBeNull();
+    expect(big()).toHaveAttribute("srcset", "/side-640.jpg 640w");
+  });
+
   it("loads nothing more for a picture with one file, or one whose largest is in the frame", () => {
     render(<Gallery pictures={[{ src: "/only.jpg", alt: "Only" }]} label="Photos" />);
     fireEvent.load(galleryPicture());

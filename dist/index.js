@@ -838,7 +838,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 	const large = useLargeFile(largest?.url, opened && !isLargest);
 	if (!picture) return null;
 	const fullWidthPx = opened ? sharpWidthPx(large === "failed" ? loadedFile : largest) : void 0;
-	const fallbackFile = large === "failed" ? { url: picture.src } : void 0;
+	const fallbackFile = large === "failed" && settled.has(picture.src) ? { url: picture.src } : void 0;
 	const enlargedFile = large === "ready" ? largest : loadedFile ?? fallbackFile;
 	const settle = (img) => {
 		const file = img.naturalWidth > 0 ? fileIn(img, files) : void 0;
