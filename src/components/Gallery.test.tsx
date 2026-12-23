@@ -191,10 +191,16 @@ describe("Gallery", () => {
     });
   });
 
-  it("shows a big picture at 100% and fits it again on a click, a step or the browser closing", async () => {
+  it("zooms a picture and fits it again on a click, a step or the browser closing", async () => {
     vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(4000);
+    vi.spyOn(HTMLImageElement.prototype, "currentSrc", "get").mockImplementation(
+      function currentSrc(this: HTMLImageElement) {
+        return this.src;
+      },
+    );
     try {
       render(<Gallery pictures={pictures} label="Lens photos" />);
+      fireEvent.load(galleryPicture());
       await userEvent.click(enlarge());
       const big = () => within(dialog()).getByRole("img", { hidden: true });
       const area = () => big().parentElement;
@@ -206,6 +212,7 @@ describe("Gallery", () => {
       await userEvent.click(big());
       await userEvent.keyboard("{ArrowRight}");
       expect(area()).toHaveAttribute("data-full", "false");
+      await userEvent.keyboard("{ArrowLeft}");
 
       await userEvent.click(big());
       expect(area()).toHaveAttribute("data-full", "true");
@@ -564,13 +571,13 @@ describe("Gallery loading the largest file", () => {
     expect(big()).toHaveAttribute("srcset", "/side-640.jpg 640w");
   });
 
-  it("zooms to the largest file's own width, or the window's if that is wider, before it has loaded", async () => {
+  it("zooms to the largest file's own width before it has loaded", async () => {
     openLoaded();
     fireEvent.click(big());
-    expect(big().getAttribute("style")).toBe("width: max(100vw, 1600px);");
+    expect(big().getAttribute("style")).toBe("width: 1600px;");
     await wait(300);
     await settle(0, "finish");
-    expect(big().getAttribute("style")).toBe("width: max(100vw, 1600px);");
+    expect(big().getAttribute("style")).toBe("width: 1600px;");
     fireEvent.click(big());
     expect(big()).not.toHaveAttribute("style", expect.stringContaining("width"));
   });
@@ -596,39 +603,62 @@ describe("Gallery loading the largest file", () => {
     openLoaded();
     fireEvent.click(big());
     await settle(0, "fail");
-    expect(big().getAttribute("style")).toBe("width: max(100vw, 1600px);");
+    expect(big().getAttribute("style")).toBe("width: 1600px;");
     fireEvent.click(big());
     expect(big().parentElement).toHaveAttribute("data-full", "false");
     fireEvent.click(big());
-    expect(big().getAttribute("style")).toBe("width: max(100vw, 640px);");
+    expect(big().getAttribute("style")).toBe("width: 640px;");
   });
 
-  it("zooms by the screen's pixels now, not those when it opened", () => {
+  it("zooms by the screen's pixels now, not those when it opened, and never below natural width", () => {
     openLoaded();
     vi.stubGlobal("devicePixelRatio", 2);
     try {
       fireEvent.click(big());
-      expect(big().getAttribute("style")).toBe("width: max(100vw, 800px);");
+      expect(big().getAttribute("style")).toBe("width: 800px;");
+      fireEvent.click(big());
+      vi.stubGlobal("devicePixelRatio", 4);
+      fireEvent.click(big());
+      expect(big().getAttribute("style")).toBe("width: 640px;");
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
-  it("zooms to the size of the file it shows once the largest has failed", async () => {
-    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(500);
+  it("zooms by the file it shows once the largest has failed", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(400);
     openLoaded();
     await settle(0, "fail");
     fireEvent.click(big());
-    expect(big().getAttribute("style")).toBe("width: max(100vw, 640px);");
+    expect(big().getAttribute("style")).toBe("width: 640px;");
   });
 
-  it("drops the zoom cursor once the largest has failed and the file shown has no more to show, with the pointer still", async () => {
-    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(700);
-    openLoaded();
-    fireEvent.pointerMove(big());
-    expect(big().parentElement).toHaveAttribute("data-can-full", "true");
-    await settle(0, "fail");
+  it("always zooms to at least one and a half times the size shown, however small the file", () => {
+    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    vi.stubGlobal("devicePixelRatio", 2);
+    try {
+      render(<Gallery pictures={[{ src: "/only.jpg", alt: "Only" }, side]} label="Photos" />);
+      fireEvent.load(galleryPicture());
+      fireEvent.click(enlarge());
+      fireEvent.click(big());
+      expect(big().getAttribute("style")).toBe("width: 1500px;");
+      fireEvent.click(big());
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Next picture" }));
+      fireEvent.load(galleryPicture());
+      expect(big().parentElement).toHaveAttribute("data-can-full", "true");
+      fireEvent.click(big());
+      expect(big().getAttribute("style")).toBe("width: 1500px;");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("has no zoom before any file of the picture has loaded", () => {
+    render(<Gallery pictures={[side]} label="Photos" />);
+    fireEvent.click(enlarge());
     expect(big().parentElement).toHaveAttribute("data-can-full", "false");
+    fireEvent.click(big());
+    expect(big().parentElement).toHaveAttribute("data-full", "false");
   });
 
   it("doesn't zoom a picture whose files all failed", async () => {
@@ -640,6 +670,93 @@ describe("Gallery loading the largest file", () => {
     await settle(0, "fail");
     fireEvent.click(big());
     expect(big().parentElement).toHaveAttribute("data-full", "false");
+  });
+
+  it("zooms src once it has loaded when every listed file failed, and not if it fails too", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    render(<Gallery pictures={[{ ...side, src: "/plain.jpg" }]} label="Photos" />);
+    fireEvent.error(galleryPicture());
+    fireEvent.click(enlarge());
+    await settle(0, "fail");
+    expect(big()).toHaveAttribute("src", "/plain.jpg");
+    const area = big().parentElement;
+    fireEvent.click(big());
+    expect(area).toHaveAttribute("data-full", "false");
+    fireEvent.error(big());
+    expect(area).toHaveAttribute("data-can-full", "false");
+    fireEvent.click(big());
+    expect(area).toHaveAttribute("data-full", "false");
+    fireEvent.load(big());
+    expect(area).toHaveAttribute("data-can-full", "true");
+    fireEvent.click(big());
+    expect(area).toHaveAttribute("data-full", "true");
+    expect(big().getAttribute("style")).toBe("width: 1500px;");
+    fireEvent.click(big());
+    fireEvent.error(big());
+    expect(area).toHaveAttribute("data-can-full", "false");
+  });
+
+  it("fits a zoomed picture as it starts to close", async () => {
+    openLoaded();
+    fireEvent.click(big());
+    expect(big().parentElement).toHaveAttribute("data-full", "true");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Close" }));
+    expect(dialog()).toHaveAttribute("open");
+    expect(big().parentElement).toHaveAttribute("data-full", "false");
+    await wait(0);
+    expect(dialog()).not.toHaveAttribute("open");
+  });
+
+  it.each([
+    { pointerType: "mouse", does: "looks to the edge near", left: 600, top: 450 },
+    { pointerType: "touch", does: "keeps the pressed point under", left: 552, top: 414 },
+  ])("$does a $pointerType on zooming", ({ pointerType, left, top }) => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 300 }),
+    );
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(400);
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(300);
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(1000);
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(750);
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    try {
+      openLoaded();
+      fireEvent.pointerDown(big(), { pointerType });
+      fireEvent.click(big(), { clientX: 368, clientY: 276 });
+      expect(big().parentElement).toHaveProperty("scrollLeft", left);
+      expect(big().parentElement).toHaveProperty("scrollTop", top);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("fits a zoomed picture again when the window's width changes, not its height alone", () => {
+    const resizeTo = (size: { innerWidth?: number; innerHeight?: number }) => {
+      for (const [name, px] of Object.entries(size)) vi.stubGlobal(name, px);
+      fireEvent(window, new Event("resize"));
+    };
+    const resizeListeners = (calls: readonly (readonly unknown[])[]) =>
+      calls.filter(([type]) => type === "resize").map(([, listener]) => listener);
+    const added = vi.spyOn(window, "addEventListener");
+    const removed = vi.spyOn(window, "removeEventListener");
+    try {
+      openLoaded();
+      const area = big().parentElement;
+      fireEvent.click(big());
+      resizeTo({ innerHeight: 500 });
+      expect(area).toHaveAttribute("data-full", "true");
+      resizeTo({ innerWidth: 1900 });
+      expect(area).toHaveAttribute("data-full", "false");
+      expect(big()).not.toHaveAttribute("style", expect.stringContaining("width"));
+      fireEvent.click(big());
+      expect(area).toHaveAttribute("data-full", "true");
+      resizeTo({ innerWidth: 500 });
+      expect(area).toHaveAttribute("data-full", "false");
+      expect(resizeListeners(added.mock.calls)).toHaveLength(2);
+      expect(resizeListeners(removed.mock.calls)).toEqual(resizeListeners(added.mock.calls));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("fades the corner spinner with the buttons on closing, even one that starts as it closes", async () => {
@@ -677,23 +794,6 @@ describe("Gallery loading the largest file", () => {
     rerender(<Gallery pictures={[{ ...side, srcSet }]} label="Photos" />);
     fireEvent.load(galleryPicture());
     expect(big()).toHaveAttribute("srcset", "/side-640.jpg 700w");
-  });
-
-  it("counts the screen's own pixels, so a sharp screen isn't zoomed past what the file holds", () => {
-    vi.stubGlobal("devicePixelRatio", 2);
-    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(700);
-    try {
-      openLoaded();
-      fireEvent.click(big());
-      expect(big().getAttribute("style")).toBe("width: max(100vw, 800px);");
-      fireEvent.click(big());
-      fireEvent.click(within(dialog()).getByRole("button", { name: "Next picture" }));
-      fireEvent.load(galleryPicture());
-      fireEvent.click(big());
-      expect(big().parentElement).toHaveAttribute("data-full", "false");
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 });
 

@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { cx } from "./cx.js";
 import s from "./Gallery.module.css";
@@ -23,7 +23,6 @@ export interface GalleryProps {
   readonly className?: string | undefined;
 }
 
-type Widths = Pick<HTMLImageElement, "naturalWidth" | "clientWidth">;
 type Keyframes = Keyframe[] | PropertyIndexedKeyframes;
 
 const zoomMs = 280;
@@ -31,6 +30,7 @@ const morphMs = 260;
 const longestCloseMs = 600;
 const easing = "cubic-bezier(.2,.7,.2,1)";
 const edgeShare = 0.08;
+const leastZoom = 1.5;
 
 const chevron = (path: string) => (
   <svg viewBox="0 0 14 14" aria-hidden="true">
@@ -102,9 +102,14 @@ function fileIn(img: HTMLImageElement, files: readonly PictureFile[]): PictureFi
   return files.find(({ url }) => resolved(url) === img.currentSrc);
 }
 
-// One pixel of the file to one of the screen's: any larger shows no more of it.
-function sharpWidthPx(file: PictureFile | undefined): number | undefined {
-  return file?.widthPx === undefined ? undefined : file.widthPx / window.devicePixelRatio;
+// The natural width is the window's for a file listed with its width (`sizes` is 100vw), and any
+// other file's own. The last is one pixel of a file listed with its width to one of the screen's.
+function zoomedWidthPx(img: HTMLImageElement, file: PictureFile | undefined): number {
+  return Math.max(
+    img.naturalWidth,
+    img.clientWidth * leastZoom,
+    (file?.widthPx ?? 0) / window.devicePixelRatio,
+  );
 }
 
 function lookAt(clientX: number, clientY: number, box: HTMLElement) {
@@ -122,10 +127,10 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     () => new Map(),
   );
   const [opened, setOpened] = useState(false);
-  // The file whose width it zoomed to is kept, so the size stays if that file then fails.
-  const [full, setFull] = useState<{ src: string; file: PictureFile | undefined }>();
+  // The width it zoomed to is kept, so the size stays if the file it goes by then fails.
+  const [full, setFull] = useState<{ src: string; widthPx: number }>();
   const atFull = full !== undefined;
-  const [fitted, setFitted] = useState<Widths>({ naturalWidth: 0, clientWidth: Infinity });
+  const [enlargedUrl, setEnlargedUrl] = useState<string>();
   const stageRef = useRef<HTMLDivElement>(null);
   const enlargeRef = useRef<HTMLButtonElement>(null);
   const smallRef = useRef<HTMLImageElement>(null);
@@ -148,17 +153,30 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   const loadedFile = files.find(({ url }) => url === settledFile?.url) ?? settledFile;
   const isLargest = largest !== undefined && loadedFile?.url === largest.url;
   const large = useLargeFile(largest?.url, opened && !isLargest);
+  useEffect(() => {
+    if (!atFull) return;
+    const { innerWidth } = window;
+    const fitAtNewWidth = () => {
+      if (window.innerWidth !== innerWidth) setFull(undefined);
+    };
+    window.addEventListener("resize", fitAtNewWidth);
+    return () => {
+      window.removeEventListener("resize", fitAtNewWidth);
+    };
+  }, [atFull]);
   if (opened && !picture) setOpened(false);
   if (atFull && full.src !== picture?.src) setFull(undefined);
   if (!picture) return null;
 
-  // Only once open: a server has no screen to ask.
   const sharpestFile = large === "failed" ? loadedFile : largest;
-  const fullWidthPx = opened ? sharpWidthPx(full ? full.file : sharpestFile) : undefined;
   const fallbackFile =
     large === "failed" && settled.has(picture.src) ? { url: picture.src } : undefined;
   const enlargedFile: PictureFile | undefined =
     large === "ready" ? largest : (loadedFile ?? fallbackFile);
+  const canFull =
+    loadedFile !== undefined ||
+    large === "ready" ||
+    (enlargedFile !== undefined && enlargedFile.url === enlargedUrl);
   const settle = (img: HTMLImageElement) => {
     const file = img.naturalWidth > 0 ? fileIn(img, files) : undefined;
     setSettled((all) =>
@@ -188,20 +206,6 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
       const other = focused.dataset.arrow === "prev" ? "next" : "prev";
       focused.parentElement?.querySelector<HTMLElement>(`[data-arrow="${other}"]`)?.focus();
     }
-  };
-
-  const fitsSmaller = ({ naturalWidth, clientWidth }: Widths) =>
-    Math.max(naturalWidth, fullWidthPx ?? 0) > clientWidth + 1;
-
-  const measureFitted = () => {
-    const img = bigRef.current;
-    if (atFull || !img) return;
-    const { naturalWidth, clientWidth } = img;
-    setFitted((last) =>
-      last.naturalWidth === naturalWidth && last.clientWidth === clientWidth
-        ? last
-        : { naturalWidth, clientWidth },
-    );
   };
 
   const zoom = (closing: boolean, fullRect?: DOMRect): Animation[] => {
@@ -307,14 +311,14 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
       void close();
       return;
     }
-    if (!fitsSmaller(img)) return;
+    if (!canFull) return;
     const rect = img.getBoundingClientRect();
     const shareX = (event.clientX - rect.left) / rect.width;
     const shareY = (event.clientY - rect.top) / rect.height;
     const { clientX, clientY } = event;
     morph(() => {
       commitNow(() => {
-        setFull({ src: picture.src, file: sharpestFile });
+        setFull({ src: picture.src, widthPx: zoomedWidthPx(img, sharpestFile) });
       });
       if (pointerTypeRef.current === "mouse") {
         lookAt(clientX, clientY, box);
@@ -460,24 +464,20 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
             if (event.target === event.currentTarget) void close();
           }}
         >
-          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- 100% is for looking round with a pointer; the keyboard has the fitted picture */}
+          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- zooming is for looking round with a pointer; the keyboard has the fitted picture */}
           <div
             ref={areaRef}
             className={s.viewerPicture}
             data-full={atFull}
-            data-can-full={fitsSmaller(fitted)}
+            data-can-full={canFull}
             onClick={toggleFull}
             onPointerDown={(event) => {
               pointerTypeRef.current = event.pointerType;
-            }}
-            onPointerEnter={() => {
-              measureFitted();
             }}
             onPointerMove={(event) => {
               if (atFull && event.pointerType === "mouse") {
                 lookAt(event.clientX, event.clientY, event.currentTarget);
               }
-              measureFitted();
             }}
           >
             {enlargedFile === undefined && spinner}
@@ -487,16 +487,15 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
               src={enlargedFile?.srcSet === undefined ? enlargedFile?.url : undefined}
               srcSet={enlargedFile?.srcSet}
               sizes={enlargedFile?.widthPx === undefined ? undefined : "100vw"}
-              style={
-                atFull && fullWidthPx !== undefined
-                  ? { width: `max(100vw, ${String(fullWidthPx)}px)` }
-                  : undefined
-              }
+              style={full && { width: `${String(full.widthPx)}px` }}
               alt={picture.alt}
               decoding="sync"
               draggable={false}
               onLoad={() => {
-                measureFitted();
+                setEnlargedUrl(enlargedFile?.url);
+              }}
+              onError={() => {
+                setEnlargedUrl(undefined);
               }}
             />
           </div>

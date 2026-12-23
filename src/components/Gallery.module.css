@@ -40,6 +40,24 @@
   place-items: center;
 }
 
+/* Only Firefox shows a picture's text while it loads, and only once it has failed does it show what
+   comes after it: so there the text is shown that way, in the same place. */
+@supports (-moz-appearance: none) {
+  .enlarge img,
+  .viewer img {
+    color: transparent;
+  }
+
+  .enlarge img::after,
+  .viewer img::after {
+    position: absolute;
+    inset: 0;
+    color: var(--lv-ink);
+    content: attr(alt);
+    content: attr(alt) / "";
+  }
+}
+
 .viewer img:not([src], [srcset]) {
   visibility: hidden;
 }
@@ -194,7 +212,7 @@
 }
 
 .viewerPicture[data-full="true"] img {
-  position: static;
+  position: relative;
   max-width: none;
   max-height: none;
   margin: auto;
