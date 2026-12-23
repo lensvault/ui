@@ -23,6 +23,7 @@ export interface GalleryProps {
   readonly className?: string | undefined;
 }
 
+type Widths = Pick<HTMLImageElement, "naturalWidth" | "clientWidth">;
 type Keyframes = Keyframe[] | PropertyIndexedKeyframes;
 
 const zoomMs = 280;
@@ -122,7 +123,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   );
   const [opened, setOpened] = useState(false);
   const [atFull, setAtFull] = useState(false);
-  const [canFull, setCanFull] = useState(false);
+  const [fitted, setFitted] = useState<Widths>({ naturalWidth: 0, clientWidth: Infinity });
   const stageRef = useRef<HTMLDivElement>(null);
   const enlargeRef = useRef<HTMLButtonElement>(null);
   const smallRef = useRef<HTMLImageElement>(null);
@@ -183,13 +184,18 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     }
   };
 
-  const fitsSmaller = () => {
-    const img = bigRef.current;
-    return img !== null && Math.max(img.naturalWidth, fullWidthPx ?? 0) > img.clientWidth + 1;
-  };
+  const fitsSmaller = ({ naturalWidth, clientWidth }: Widths) =>
+    Math.max(naturalWidth, fullWidthPx ?? 0) > clientWidth + 1;
 
-  const updateCanFull = () => {
-    if (!atFull) setCanFull(fitsSmaller());
+  const measureFitted = () => {
+    const img = bigRef.current;
+    if (atFull || !img) return;
+    const { naturalWidth, clientWidth } = img;
+    setFitted((last) =>
+      last.naturalWidth === naturalWidth && last.clientWidth === clientWidth
+        ? last
+        : { naturalWidth, clientWidth },
+    );
   };
 
   const zoom = (closing: boolean, fullRect?: DOMRect): Animation[] => {
@@ -295,7 +301,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
       void close();
       return;
     }
-    if (!fitsSmaller()) return;
+    if (!fitsSmaller(img)) return;
     const rect = img.getBoundingClientRect();
     const shareX = (event.clientX - rect.left) / rect.width;
     const shareY = (event.clientY - rect.top) / rect.height;
@@ -453,19 +459,19 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
             ref={areaRef}
             className={s.viewerPicture}
             data-full={atFull}
-            data-can-full={canFull}
+            data-can-full={fitsSmaller(fitted)}
             onClick={toggleFull}
             onPointerDown={(event) => {
               pointerTypeRef.current = event.pointerType;
             }}
             onPointerEnter={() => {
-              updateCanFull();
+              measureFitted();
             }}
             onPointerMove={(event) => {
               if (atFull && event.pointerType === "mouse") {
                 lookAt(event.clientX, event.clientY, event.currentTarget);
               }
-              updateCanFull();
+              measureFitted();
             }}
           >
             {enlargedFile === undefined && spinner}
@@ -484,7 +490,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
               decoding="sync"
               draggable={false}
               onLoad={() => {
-                updateCanFull();
+                measureFitted();
               }}
             />
           </div>

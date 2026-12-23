@@ -561,13 +561,12 @@ describe("Gallery loading the largest file", () => {
     expect(big().getAttribute("style")).toBe("width: max(100vw, 640px);");
   });
 
-  it("drops the zoom cursor once the largest has failed and the file shown has no more to show", async () => {
+  it("drops the zoom cursor once the largest has failed and the file shown has no more to show, with the pointer still", async () => {
     vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(700);
     openLoaded();
     fireEvent.pointerMove(big());
     expect(big().parentElement).toHaveAttribute("data-can-full", "true");
     await settle(0, "fail");
-    fireEvent.pointerMove(big());
     expect(big().parentElement).toHaveAttribute("data-can-full", "false");
   });
 
