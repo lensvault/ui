@@ -164,9 +164,16 @@ describe("Gallery", () => {
     expect(showModal).toHaveBeenCalledOnce();
     const view = screen.getByRole("dialog", { name: "Side" });
     const big = within(view).getByRole("img");
-    expect(big).toHaveAttribute("srcset", pictures[1]?.srcSet);
+    expect(big).toHaveAttribute("srcset", "/side-2000.jpg 2000w");
     expect(big).toHaveAttribute("sizes", "100vw");
     expect(big).toHaveAttribute("loading", "lazy");
+  });
+
+  it("leaves an enlarged picture's files alone when they are listed by pixel density", async () => {
+    const srcSet = "/dense.jpg 1x, /dense-2.jpg 2x";
+    render(<Gallery pictures={[{ src: "/dense.jpg", srcSet, alt: "Dense" }]} label="Photos" />);
+    await userEvent.click(enlarge());
+    expect(within(dialog()).getByRole("img")).toHaveAttribute("srcset", srcSet);
   });
 
   it("closes with ×, with a click outside the picture, and with Escape", async () => {

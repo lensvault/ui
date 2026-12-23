@@ -657,6 +657,13 @@ function Spinner({ label = "Loading" }) {
 	});
 }
 // src/components/Gallery.tsx
+function widestOf(srcSet) {
+	const files = srcSet.split(/,\s+/).map((file) => ({
+		file,
+		widthPx: Number(/\s(\d+)w$/.exec(file.trim())?.[1])
+	}));
+	return files.some(({ widthPx }) => Number.isNaN(widthPx)) ? srcSet : files.reduce((widest, each) => each.widthPx > widest.widthPx ? each : widest).file.trim();
+}
 var zoomMs = 280;
 var morphMs = 260;
 var longestCloseMs = 600;
@@ -988,7 +995,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 								if (img?.complete && !loaded.has(bigKey)) markLoaded(bigKey);
 							},
 							src: picture.src,
-							srcSet: picture.srcSet,
+							srcSet: picture.srcSet && widestOf(picture.srcSet),
 							sizes: picture.srcSet === void 0 ? void 0 : "100vw",
 							alt: picture.alt,
 							loading: "lazy",

@@ -14,6 +14,17 @@ export interface GalleryPicture {
   readonly height?: number | undefined;
 }
 
+// The enlarged picture always loads the widest file, however small the screen; kept as a srcSet of
+// one, so "sizes" still decides how large it shows. One without widths is left as it is.
+function widestOf(srcSet: string): string {
+  const files = srcSet
+    .split(/,\s+/)
+    .map((file) => ({ file, widthPx: Number(/\s(\d+)w$/.exec(file.trim())?.[1]) }));
+  return files.some(({ widthPx }) => Number.isNaN(widthPx))
+    ? srcSet
+    : files.reduce((widest, each) => (each.widthPx > widest.widthPx ? each : widest)).file.trim();
+}
+
 export interface GalleryProps {
   readonly pictures: readonly GalleryPicture[];
   readonly label: string;
@@ -431,7 +442,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
                 if (img?.complete && !loaded.has(bigKey)) markLoaded(bigKey);
               }}
               src={picture.src}
-              srcSet={picture.srcSet}
+              srcSet={picture.srcSet && widestOf(picture.srcSet)}
               sizes={picture.srcSet === undefined ? undefined : "100vw"}
               alt={picture.alt}
               loading="lazy"
