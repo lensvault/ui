@@ -1432,24 +1432,28 @@ function Popover({ label, children }) {
 	const buttonRef = useRef(null);
 	const id = useId();
 	useEffect(() => {
-		if (!open) return;
-		const closeIfOutside = (event) => {
-			if (!(event.target instanceof Node) || !wrapRef.current?.contains(event.target)) setOpen(false);
+		const wrap = wrapRef.current;
+		if (!open || !wrap) return;
+		const isBeside = ({ target }) => target instanceof Node && !wrap.contains(target) && !target.contains(wrap);
+		const closeOnPressOutside = ({ target }) => {
+			if (target instanceof Node && !wrap.contains(target)) setOpen(false);
+		};
+		const closeOnFocusBeside = (event) => {
+			if (isBeside(event)) setOpen(false);
 		};
 		const closeOnEscape = (event) => {
-			const wrap = wrapRef.current;
-			if (event.key !== "Escape" || event.isComposing) return;
-			if (!wrap || !(event.target instanceof Node)) return;
-			if (!wrap.contains(event.target) && !event.target.contains(wrap)) return;
+			if (event.key !== "Escape" || event.isComposing || isBeside(event)) return;
 			event.preventDefault();
 			event.stopPropagation();
-			buttonRef.current?.focus();
+			buttonRef.current?.focus({ preventScroll: true });
 			setOpen(false);
 		};
-		document.addEventListener("pointerdown", closeIfOutside);
+		document.addEventListener("pointerdown", closeOnPressOutside);
+		document.addEventListener("focusin", closeOnFocusBeside);
 		document.addEventListener("keydown", closeOnEscape, true);
 		return () => {
-			document.removeEventListener("pointerdown", closeIfOutside);
+			document.removeEventListener("pointerdown", closeOnPressOutside);
+			document.removeEventListener("focusin", closeOnFocusBeside);
 			document.removeEventListener("keydown", closeOnEscape, true);
 		};
 	}, [open]);

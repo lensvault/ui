@@ -102,28 +102,31 @@ export function Popover({ label, children }: { label: ReactNode; children: React
   const id = useId();
 
   useEffect(() => {
-    if (!open) return;
-    const closeIfOutside = (event: Event) => {
-      if (!(event.target instanceof Node) || !wrapRef.current?.contains(event.target)) {
-        setOpen(false);
-      }
+    const wrap = wrapRef.current;
+    if (!open || !wrap) return;
+    // Not something around it, such as a table's row, which a press on the panel's text can focus.
+    const isBeside = ({ target }: Event) =>
+      target instanceof Node && !wrap.contains(target) && !target.contains(wrap);
+    const closeOnPressOutside = ({ target }: Event) => {
+      if (target instanceof Node && !wrap.contains(target)) setOpen(false);
     };
-    // Taken before anything else sees it, so a dialog around the popover stays open. One pressed
-    // in something beside the popover, such as a dialog opened over it, isn't the popover's.
+    const closeOnFocusBeside = (event: FocusEvent) => {
+      if (isBeside(event)) setOpen(false);
+    };
+    // Taken before anything else sees it, so a dialog around the popover stays open.
     const closeOnEscape = (event: KeyboardEvent) => {
-      const wrap = wrapRef.current;
-      if (event.key !== "Escape" || event.isComposing) return;
-      if (!wrap || !(event.target instanceof Node)) return;
-      if (!wrap.contains(event.target) && !event.target.contains(wrap)) return;
+      if (event.key !== "Escape" || event.isComposing || isBeside(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      buttonRef.current?.focus();
+      buttonRef.current?.focus({ preventScroll: true });
       setOpen(false);
     };
-    document.addEventListener("pointerdown", closeIfOutside);
+    document.addEventListener("pointerdown", closeOnPressOutside);
+    document.addEventListener("focusin", closeOnFocusBeside);
     document.addEventListener("keydown", closeOnEscape, true);
     return () => {
-      document.removeEventListener("pointerdown", closeIfOutside);
+      document.removeEventListener("pointerdown", closeOnPressOutside);
+      document.removeEventListener("focusin", closeOnFocusBeside);
       document.removeEventListener("keydown", closeOnEscape, true);
     };
   }, [open]);
