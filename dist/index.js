@@ -1399,6 +1399,9 @@ function Panel({ id, buttonRef, children }) {
 			panel.style.top = `${String(topPx)}px`;
 			panel.style.left = `${String(leftPx)}px`;
 			panel.style.maxHeight = `${String(maxHeightPx)}px`;
+			const placed = panel.getBoundingClientRect();
+			panel.style.top = `${String(topPx + (topPx - placed.top))}px`;
+			panel.style.left = `${String(leftPx + (leftPx - placed.left))}px`;
 		};
 		place();
 		const observer = new ResizeObserver(place);

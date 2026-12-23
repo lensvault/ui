@@ -121,10 +121,19 @@ describe("Popover", () => {
 });
 
 describe("Popover's place", () => {
-  const stubBox = (element: Element, box: { x: number; y: number; height: number }) =>
-    vi
-      .spyOn(element, "getBoundingClientRect")
-      .mockImplementation(() => new DOMRect(box.x, box.y, 100, box.height));
+  // The button is at 40, 700, and what is fixed is placed from the given corner.
+  const stubLayout = (fixedFrom: { x: number; y: number }) => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.getAttribute("role") !== "dialog") {
+        return new DOMRect(40, 700, 100, 20);
+      }
+      const { left, top } = this.style;
+      return new DOMRect(fixedFrom.x + parseFloat(left), fixedFrom.y + parseFloat(top), 380, 100);
+    });
+    return vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(100);
+  };
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -145,11 +154,9 @@ describe("Popover's place", () => {
         disconnect = disconnect;
       },
     );
-    const panelHeight = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get");
-    panelHeight.mockReturnValue(100);
+    const panelHeight = stubLayout({ x: 0, y: 0 });
     render(<Popover label="Details">Panel text</Popover>);
     const button = screen.getByRole("button", { name: "Details" });
-    stubBox(button, { x: 40, y: 700, height: 20 });
     await userEvent.click(button);
     const panel = screen.getByRole("dialog");
     expect(panel).toHaveStyle({ top: "594px" });
@@ -161,6 +168,16 @@ describe("Popover's place", () => {
     expect(panel).toHaveStyle({ top: "394px" });
     await userEvent.click(button);
     expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("is by its button inside a box that what is fixed is placed from", async () => {
+    stubLayout({ x: 25, y: 60 });
+    render(<Popover label="Details">Panel text</Popover>);
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    const panel = screen.getByRole("dialog");
+    expect(panel.getBoundingClientRect()).toMatchObject({ x: 40, y: 594 });
+    fireEvent.scroll(window);
+    expect(panel.getBoundingClientRect()).toMatchObject({ x: 40, y: 594 });
   });
 });
 

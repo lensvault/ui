@@ -70,6 +70,10 @@ function Panel({
       panel.style.top = `${String(topPx)}px`;
       panel.style.left = `${String(leftPx)}px`;
       panel.style.maxHeight = `${String(maxHeightPx)}px`;
+      // Inside a box with a transform or layout containment, the place is counted from that box.
+      const placed = panel.getBoundingClientRect();
+      panel.style.top = `${String(topPx + (topPx - placed.top))}px`;
+      panel.style.left = `${String(leftPx + (leftPx - placed.left))}px`;
     };
     place();
     // The content, not the panel, as placing the panel changes the panel's own height.
