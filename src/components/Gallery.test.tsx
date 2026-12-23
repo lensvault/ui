@@ -606,6 +606,16 @@ describe("Gallery loading the largest file", () => {
     }
   });
 
+  it("follows a new list that changes only a file's width", () => {
+    const { rerender } = render(<Gallery pictures={[side]} label="Photos" />);
+    fireEvent.load(galleryPicture());
+    fireEvent.click(enlarge());
+    const srcSet = "/side-640.jpg 700w, /side-1600.jpg 1600w";
+    rerender(<Gallery pictures={[{ ...side, srcSet }]} label="Photos" />);
+    fireEvent.load(galleryPicture());
+    expect(big()).toHaveAttribute("srcset", "/side-640.jpg 700w");
+  });
+
   it("counts the screen's own pixels, so a sharp screen isn't zoomed past what the file holds", () => {
     vi.stubGlobal("devicePixelRatio", 2);
     vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(700);
