@@ -92,6 +92,9 @@ const rowName = (row: HTMLTableRowElement | undefined) => {
   return contents.textContent.trim();
 };
 
+// Each window has its own Element, so instanceof fails for a table shown in another one.
+const isElement = (node: Node): node is Element => node.nodeType === Node.ELEMENT_NODE;
+
 const px = (size: number) => `${String(size)}px`;
 
 function useScroller(stickyHeader: boolean) {
@@ -224,10 +227,9 @@ export function Table<T>({
     apply();
     // The table's own tabindex changes are dropped with takeRecords, so any left are the page's,
     // and its value becomes the one to restore.
-    const { defaultView } = body.ownerDocument;
     const observer = new MutationObserver((records) => {
       for (const { attributeName, target } of records) {
-        if (attributeName === "tabindex" && defaultView && target instanceof defaultView.Element) {
+        if (attributeName === "tabindex" && isElement(target)) {
           target.removeAttribute(originalTabIndex);
         }
       }

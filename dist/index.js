@@ -1586,6 +1586,7 @@ var rowName = (row) => {
 	contents.querySelector("[data-table-expand]")?.remove();
 	return contents.textContent.trim();
 };
+var isElement = (node) => node.nodeType === Node.ELEMENT_NODE;
 var px = (size) => `${String(size)}px`;
 function useScroller(stickyHeader) {
 	const frameRef = useRef(null);
@@ -1692,9 +1693,8 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 			keepOneTabStop(body, (key) => key === activeKey);
 		};
 		apply();
-		const { defaultView } = body.ownerDocument;
 		const observer = new MutationObserver((records) => {
-			for (const { attributeName, target } of records) if (attributeName === "tabindex" && defaultView && target instanceof defaultView.Element) target.removeAttribute(originalTabIndex);
+			for (const { attributeName, target } of records) if (attributeName === "tabindex" && isElement(target)) target.removeAttribute(originalTabIndex);
 			apply();
 			observer.takeRecords();
 		});

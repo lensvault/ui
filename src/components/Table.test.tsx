@@ -473,6 +473,31 @@ describe("Table with expandable rows", () => {
     }
   });
 
+  it("keeps the page's own tabindex change once the table is moved into another window's document", async () => {
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    try {
+      const { container, unmount } = render(offerTable);
+      const link = screen.getByRole("link", { name: "JB" });
+      frame.contentDocument?.body.append(container);
+      const focusRow = (row: HTMLElement | null | undefined) => {
+        act(() => {
+          row?.focus();
+        });
+      };
+      focusRow(link.closest("tr"));
+      focusRow(container.querySelector<HTMLElement>("tbody tr"));
+      link.setAttribute("tabindex", "2");
+      await waitFor(() => {
+        expect(link.tabIndex).toBe(-1);
+      });
+      focusRow(link.closest("tr"));
+      expect(link.tabIndex).toBe(2);
+      unmount();
+    } finally {
+      frame.remove();
+    }
+  });
+
   it("moves focus to the parent when a focused child row is collapsed", async () => {
     const user = userEvent.setup();
     const { container } = render(offerTable);
