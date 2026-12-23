@@ -1363,7 +1363,8 @@ function Pagination({ pageCount, currentPage, hasMore, numbers = "all", onChange
 var Popover_module_default = {
 	wrap: "lv-Popover-wrap",
 	button: "lv-Popover-button",
-	panel: "lv-Popover-panel"
+	panel: "lv-Popover-panel",
+	content: "lv-Popover-content"
 };
 // src/components/Popover.tsx
 var windowMarginPx = 16;
@@ -1393,12 +1394,13 @@ function Panel({ id, buttonRef, children }) {
 		const inTopLayer = canUsePopover();
 		if (inTopLayer) panel.showPopover();
 		const place = () => {
-			panel.style.maxWidth = `${String(panelWidthPx(window.innerWidth))}px`;
-			const borderPx = panel.offsetHeight - panel.clientHeight;
-			const { topPx, leftPx, maxHeightPx } = placePanel(button.getBoundingClientRect(), panel.scrollHeight + borderPx, {
-				widthPx: window.innerWidth,
+			const view = {
+				widthPx: document.documentElement.clientWidth,
 				heightPx: window.innerHeight
-			});
+			};
+			panel.style.maxWidth = `${String(panelWidthPx(view.widthPx))}px`;
+			const borderPx = panel.offsetHeight - panel.clientHeight;
+			const { topPx, leftPx, maxHeightPx } = placePanel(button.getBoundingClientRect(), panel.scrollHeight + borderPx, view);
 			panel.style.top = `${String(topPx)}px`;
 			panel.style.left = `${String(leftPx)}px`;
 			panel.style.maxHeight = `${String(maxHeightPx)}px`;
@@ -1424,6 +1426,7 @@ function Panel({ id, buttonRef, children }) {
 		className: Popover_module_default.panel,
 		children: /* @__PURE__ */ jsx("div", {
 			ref: contentRef,
+			className: Popover_module_default.content,
 			children
 		})
 	});

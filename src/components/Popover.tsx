@@ -64,12 +64,16 @@ function Panel({
     const inTopLayer = canUsePopover();
     if (inTopLayer) panel.showPopover();
     const place = () => {
-      panel.style.maxWidth = `${String(panelWidthPx(window.innerWidth))}px`;
+      const view = {
+        widthPx: document.documentElement.clientWidth,
+        heightPx: window.innerHeight,
+      };
+      panel.style.maxWidth = `${String(panelWidthPx(view.widthPx))}px`;
       const borderPx = panel.offsetHeight - panel.clientHeight;
       const { topPx, leftPx, maxHeightPx } = placePanel(
         button.getBoundingClientRect(),
         panel.scrollHeight + borderPx,
-        { widthPx: window.innerWidth, heightPx: window.innerHeight },
+        view,
       );
       panel.style.top = `${String(topPx)}px`;
       panel.style.left = `${String(leftPx)}px`;
@@ -98,7 +102,9 @@ function Panel({
       aria-labelledby={`${id}-button`}
       className={s.panel}
     >
-      <div ref={contentRef}>{children}</div>
+      <div ref={contentRef} className={s.content}>
+        {children}
+      </div>
     </div>
   );
 }

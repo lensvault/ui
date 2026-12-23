@@ -193,9 +193,9 @@ describe("Popover", () => {
 });
 
 describe("Popover's place", () => {
-  const stubLayout = () => {
+  const stubLayout = (buttonLeftPx: number) => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-      new DOMRect(40, 700, 100, 20),
+      new DOMRect(buttonLeftPx, 700, 100, 20),
     );
     return vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(100);
   };
@@ -219,7 +219,7 @@ describe("Popover's place", () => {
         disconnect = disconnect;
       },
     );
-    const panelHeight = stubLayout();
+    const panelHeight = stubLayout(40);
     render(<Popover label="Details">Panel text</Popover>);
     const button = screen.getByRole("button", { name: "Details" });
     await userEvent.click(button);
@@ -233,6 +233,18 @@ describe("Popover's place", () => {
     expect(panel).toHaveStyle({ top: "394px" });
     await userEvent.click(button);
     expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("stays clear of a scroll bar that takes up some of the window", async () => {
+    stubLayout(1000);
+    vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(
+      window.innerWidth - 15,
+    );
+    render(<Popover label="Details">Panel text</Popover>);
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByRole("dialog")).toHaveStyle({
+      left: `${String(window.innerWidth - 15 - 16 - 380)}px`,
+    });
   });
 });
 

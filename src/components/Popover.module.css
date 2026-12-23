@@ -22,6 +22,7 @@
   inset: auto;
   box-sizing: border-box;
   overflow-y: auto;
+  overscroll-behavior: contain;
   width: max-content;
   margin: 0;
   padding: var(--lv-gap-s) var(--lv-gap-m);
@@ -44,4 +45,9 @@
   word-break: normal;
   overflow-wrap: break-word;
   hyphens: manual;
+}
+
+/* Holds its floats, so that one growing resizes it. */
+.content {
+  display: flow-root;
 }

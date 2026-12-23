@@ -21,6 +21,14 @@ describe("Popover.module.css", () => {
     expect(panel).toMatch(/ color: var\(--lv-ink\);/);
   });
 
+  it("doesn't scroll the page from the end of a tall panel", () => {
+    expect(panel).toMatch(/overscroll-behavior: contain;/);
+  });
+
+  it("holds the content's floats, so that one growing places the panel again", () => {
+    expect(css).toMatch(/\.content \{\s*display: flow-root;/);
+  });
+
   it("keeps the 14px size after inheriting the font", () => {
     expect(button.indexOf("font-size: 14px;")).toBeGreaterThan(button.indexOf("font: inherit;"));
   });
