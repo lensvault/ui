@@ -146,7 +146,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   const large = useLargeFile(largest?.url, opened && !isLargest);
   if (!picture) return null;
 
-  const fullWidthPx = atFull ? sharpWidthPx(largest) : undefined;
+  const fullWidthPx = sharpWidthPx(large === "failed" ? loadedFile : largest);
   const enlargedFile = large === "ready" ? largest : loadedFile;
   const settle = (img: HTMLImageElement) => {
     const file = img.naturalWidth > 0 ? fileIn(img, files) : undefined;
@@ -181,9 +181,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
 
   const fitsSmaller = () => {
     const img = bigRef.current;
-    return (
-      img !== null && Math.max(img.naturalWidth, sharpWidthPx(largest) ?? 0) > img.clientWidth + 1
-    );
+    return img !== null && Math.max(img.naturalWidth, fullWidthPx ?? 0) > img.clientWidth + 1;
   };
 
   const updateCanFull = () => {
@@ -463,6 +461,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
               if (atFull && event.pointerType === "mouse") {
                 lookAt(event.clientX, event.clientY, event.currentTarget);
               }
+              updateCanFull();
             }}
           >
             {enlargedFile === undefined && large !== "failed" && spinner}
@@ -473,9 +472,9 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
               srcSet={enlargedFile?.srcSet}
               sizes={enlargedFile?.widthPx === undefined ? undefined : "100vw"}
               style={
-                fullWidthPx === undefined
-                  ? undefined
-                  : { width: `max(100vw, ${String(fullWidthPx)}px)` }
+                atFull && fullWidthPx !== undefined
+                  ? { width: `max(100vw, ${String(fullWidthPx)}px)` }
+                  : undefined
               }
               alt={picture.alt}
               decoding="sync"

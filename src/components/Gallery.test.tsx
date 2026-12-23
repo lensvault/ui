@@ -550,6 +550,35 @@ describe("Gallery loading the largest file", () => {
     expect(big().parentElement).toHaveAttribute("data-can-full", "true");
   });
 
+  it("zooms to the size of the file it shows once the largest has failed", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(500);
+    openLoaded();
+    await settle(0, "fail");
+    fireEvent.click(big());
+    expect(big().getAttribute("style")).toBe("width: max(100vw, 640px);");
+  });
+
+  it("drops the zoom cursor once the largest has failed and the file shown has no more to show", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(700);
+    openLoaded();
+    fireEvent.pointerMove(big());
+    expect(big().parentElement).toHaveAttribute("data-can-full", "true");
+    await settle(0, "fail");
+    fireEvent.pointerMove(big());
+    expect(big().parentElement).toHaveAttribute("data-can-full", "false");
+  });
+
+  it("doesn't zoom a picture whose files all failed", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(0);
+    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(200);
+    render(<Gallery pictures={[side]} label="Photos" />);
+    fireEvent.error(galleryPicture());
+    fireEvent.click(enlarge());
+    await settle(0, "fail");
+    fireEvent.click(big());
+    expect(big().parentElement).toHaveAttribute("data-full", "false");
+  });
+
   it("counts the screen's own pixels, so a sharp screen isn't zoomed past what the file holds", () => {
     vi.stubGlobal("devicePixelRatio", 2);
     vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(700);
