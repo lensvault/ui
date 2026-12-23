@@ -503,6 +503,31 @@ describe("Gallery loading the largest file", () => {
     expect(big()).toHaveAttribute("srcset", "/side-640.jpg 640w");
   });
 
+  it("closes and fits the picture when the list becomes empty while zoomed", async () => {
+    const { rerender } = render(<Gallery pictures={[side]} label="Photos" />);
+    fireEvent.load(galleryPicture());
+    fireEvent.click(enlarge());
+    fireEvent.click(big());
+    expect(big().parentElement).toHaveAttribute("data-full", "true");
+    rerender(<Gallery pictures={[]} label="Photos" />);
+    rerender(<Gallery pictures={[side, top]} label="Photos" />);
+    expect(big().parentElement).toHaveAttribute("data-full", "false");
+    fireEvent.click(arrow("Next picture"));
+    fireEvent.load(galleryPicture());
+    await wait(0);
+    expect(asked()).toEqual(["/side-1600.jpg"]);
+  });
+
+  it("fits the picture that takes the place of a zoomed one", () => {
+    const { rerender } = render(<Gallery pictures={[side]} label="Photos" />);
+    fireEvent.load(galleryPicture());
+    fireEvent.click(enlarge());
+    fireEvent.click(big());
+    rerender(<Gallery pictures={[top]} label="Photos" />);
+    expect(big()).toHaveAttribute("alt", "Top");
+    expect(big().parentElement).toHaveAttribute("data-full", "false");
+  });
+
   it("loads nothing more for a picture with one file, or one whose largest is in the frame", () => {
     render(<Gallery pictures={[{ src: "/only.jpg", alt: "Only" }]} label="Photos" />);
     fireEvent.load(galleryPicture());
@@ -565,6 +590,28 @@ describe("Gallery loading the largest file", () => {
     fireEvent.click(big());
     expect(big().parentElement).toHaveAttribute("data-full", "false");
     expect(big().parentElement).toHaveAttribute("data-can-full", "true");
+  });
+
+  it("keeps the zoomed width when the largest file fails, until the next zoom", async () => {
+    openLoaded();
+    fireEvent.click(big());
+    await settle(0, "fail");
+    expect(big().getAttribute("style")).toBe("width: max(100vw, 1600px);");
+    fireEvent.click(big());
+    expect(big().parentElement).toHaveAttribute("data-full", "false");
+    fireEvent.click(big());
+    expect(big().getAttribute("style")).toBe("width: max(100vw, 640px);");
+  });
+
+  it("zooms by the screen's pixels now, not those when it opened", () => {
+    openLoaded();
+    vi.stubGlobal("devicePixelRatio", 2);
+    try {
+      fireEvent.click(big());
+      expect(big().getAttribute("style")).toBe("width: max(100vw, 800px);");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("zooms to the size of the file it shows once the largest has failed", async () => {

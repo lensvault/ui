@@ -122,7 +122,9 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     () => new Map(),
   );
   const [opened, setOpened] = useState(false);
-  const [atFull, setAtFull] = useState(false);
+  // The file whose width it zoomed to is kept, so the size stays if that file then fails.
+  const [full, setFull] = useState<{ src: string; file: PictureFile | undefined }>();
+  const atFull = full !== undefined;
   const [fitted, setFitted] = useState<Widths>({ naturalWidth: 0, clientWidth: Infinity });
   const stageRef = useRef<HTMLDivElement>(null);
   const enlargeRef = useRef<HTMLButtonElement>(null);
@@ -146,10 +148,13 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   const loadedFile = files.find(({ url }) => url === settledFile?.url) ?? settledFile;
   const isLargest = largest !== undefined && loadedFile?.url === largest.url;
   const large = useLargeFile(largest?.url, opened && !isLargest);
+  if (opened && !picture) setOpened(false);
+  if (atFull && full.src !== picture?.src) setFull(undefined);
   if (!picture) return null;
 
   // Only once open: a server has no screen to ask.
-  const fullWidthPx = opened ? sharpWidthPx(large === "failed" ? loadedFile : largest) : undefined;
+  const sharpestFile = large === "failed" ? loadedFile : largest;
+  const fullWidthPx = opened ? sharpWidthPx(full ? full.file : sharpestFile) : undefined;
   const fallbackFile =
     large === "failed" && settled.has(picture.src) ? { url: picture.src } : undefined;
   const enlargedFile: PictureFile | undefined =
@@ -176,7 +181,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
       focused.dataset.arrow !== undefined &&
       focused.dataset.arrow === arrowAt(to);
     commitNow(() => {
-      setAtFull(false);
+      setFull(undefined);
       setShownSrc(pictures[to]?.src);
     });
     if (disablesFocused) {
@@ -248,7 +253,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     try {
       const fullRect = atFull ? bigRef.current?.getBoundingClientRect() : undefined;
       commitNow(() => {
-        setAtFull(false);
+        setFull(undefined);
       });
       moves = zoom(true, fullRect);
       await finish(moves);
@@ -293,7 +298,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     if (atFull) {
       morph(() => {
         commitNow(() => {
-          setAtFull(false);
+          setFull(undefined);
         });
       });
       return;
@@ -309,7 +314,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     const { clientX, clientY } = event;
     morph(() => {
       commitNow(() => {
-        setAtFull(true);
+        setFull({ src: picture.src, file: sharpestFile });
       });
       if (pointerTypeRef.current === "mouse") {
         lookAt(clientX, clientY, box);
@@ -422,7 +427,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
           void close();
         }}
         onClose={() => {
-          setAtFull(false);
+          setFull(undefined);
           setOpened(false);
         }}
         onKeyDown={(event) => {
