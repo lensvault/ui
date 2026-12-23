@@ -226,7 +226,12 @@ export function Table<T>({
   const caretColumn = expandable && expandFrom === "start";
   const tree = expandable && hydrated;
   const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
-  const activeKey = rows.some((row) => row.key === chosenKey) ? chosenKey : rows[0]?.key;
+  const isParentOf = (row: Row<T>, key: string | undefined) =>
+    row.children.some((child) => rowKey(child) === key);
+  const chosenRow =
+    rows.find((row) => row.key === chosenKey) ??
+    (expandedKeys && rows.find((row) => isParentOf(row, chosenKey)));
+  const activeKey = (chosenRow ?? rows[0])?.key;
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -277,7 +282,7 @@ export function Table<T>({
     focusedKeyRef.current = undefined;
     if (page.activeElement && page.activeElement !== page.body) return;
     focusRow(
-      rows.findIndex((row) => row.children.some((child) => rowKey(child) === focusedKey)),
+      rows.findIndex((row) => isParentOf(row, focusedKey)),
       { preventScroll: true },
     );
   });
@@ -291,7 +296,7 @@ export function Table<T>({
     if (expandedKeys === undefined) {
       // Moving the focus before the row closes, not in the effect, decides where the page scrolls.
       const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
-      if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
+      if (!open && isParentOf(row, focusedKey)) focusRow(index);
       setOwnExpanded(next);
     }
     onExpandedChange?.(next);

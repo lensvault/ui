@@ -782,6 +782,18 @@ describe("Table whose site keeps the open rows", () => {
     focus.mockRestore();
   });
 
+  it("keeps the tab stop on a row the site closes when one of its children was it", () => {
+    const items = offers.toReversed();
+    const { rerender } = render(table({ items, expandedKeys: new Set([parentKey]) }));
+    focusRow(2);
+    act(() => {
+      bodyRows()[2]?.blur();
+    });
+    rerender(table({ items, expandedKeys: new Set() }));
+    expect(bodyRows().map((row) => row.tabIndex)).toEqual([-1, 0]);
+    expect(document.body).toHaveFocus();
+  });
+
   it("leaves the focus where it went when the control that had it is removed before its row closes", () => {
     const search = <input aria-label="Search" />;
     const withoutLinks = offerColumns.slice(1);

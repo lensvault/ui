@@ -1692,7 +1692,8 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 	const caretColumn = expandable && expandFrom === "start";
 	const tree = expandable && hydrated;
 	const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
-	const activeKey = rows.some((row) => row.key === chosenKey) ? chosenKey : rows[0]?.key;
+	const isParentOf = (row, key) => row.children.some((child) => rowKey(child) === key);
+	const activeKey = (rows.find((row) => row.key === chosenKey) ?? (expandedKeys && rows.find((row) => isParentOf(row, chosenKey))) ?? rows[0])?.key;
 	useEffect(() => {
 		const body = bodyRef.current;
 		if (!body) return;
@@ -1740,7 +1741,7 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		if (!page || focusedKey === void 0 || rows.some((row) => row.key === focusedKey)) return;
 		focusedKeyRef.current = void 0;
 		if (page.activeElement && page.activeElement !== page.body) return;
-		focusRow(rows.findIndex((row) => row.children.some((child) => rowKey(child) === focusedKey)), { preventScroll: true });
+		focusRow(rows.findIndex((row) => isParentOf(row, focusedKey)), { preventScroll: true });
 	});
 	const toggle = (row, index) => {
 		const open = !row.open;
@@ -1750,7 +1751,7 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		const rowElement = bodyRef.current?.rows[index];
 		if (expandedKeys === void 0) {
 			const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
-			if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
+			if (!open && isParentOf(row, focusedKey)) focusRow(index);
 			setOwnExpanded(next);
 		}
 		onExpandedChange?.(next);
