@@ -727,6 +727,66 @@ describe("Table whose site keeps the open rows", () => {
     expect(bodyRows()[0]).toHaveFocus();
   });
 
+  it("leaves the focus where it went when the control that had it is removed before its row closes", () => {
+    const search = <input aria-label="Search" />;
+    const withoutLinks = offerColumns.slice(1);
+    const { rerender } = render(
+      <>
+        {search}
+        {table({ expandedKeys: new Set([parentKey]) })}
+      </>,
+    );
+    act(() => {
+      screen.getByRole("link", { name: "Camera House kit" }).focus();
+    });
+    rerender(
+      <>
+        {search}
+        {table({ expandedKeys: new Set([parentKey]), columns: withoutLinks })}
+      </>,
+    );
+    act(() => {
+      screen.getByRole("textbox").focus();
+    });
+    rerender(
+      <>
+        {search}
+        {table({ expandedKeys: new Set(), columns: withoutLinks })}
+      </>,
+    );
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("leaves the focus to a field that takes it as the row closes", () => {
+    const { rerender } = render(<>{table({ expandedKeys: new Set([parentKey]) })}</>);
+    focusRow(1);
+    rerender(
+      <>
+        {table({ expandedKeys: new Set() })}
+        <input ref={(field) => field?.focus()} />
+      </>,
+    );
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("still moves the focus to a row the site closes while the visitor is in another window", () => {
+    const { rerender } = render(table({ expandedKeys: new Set([parentKey]) }));
+    focusRow(1);
+    fireEvent.blur(bodyRows()[1] ?? document.body);
+    rerender(table({ expandedKeys: new Set() }));
+    expect(bodyRows()[0]).toHaveFocus();
+  });
+
+  it("leaves the focus nowhere if the visitor left the row before the site closed it", () => {
+    const { rerender } = render(table({ expandedKeys: new Set([parentKey]) }));
+    focusRow(1);
+    act(() => {
+      bodyRows()[1]?.blur();
+    });
+    rerender(table({ expandedKeys: new Set() }));
+    expect(document.body).toHaveFocus();
+  });
+
   it("keeps the open rows itself without them, and still says when they change", () => {
     const onExpandedChange = changes();
     render(table({ onExpandedChange }));

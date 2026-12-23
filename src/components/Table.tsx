@@ -253,11 +253,14 @@ export function Table<T>({
     bodyRef.current?.rows[index]?.focus();
   };
 
-  // The site can close the row whose child holds the focus, which would leave the focus nowhere.
+  // Closing a row removes the child that holds the focus, and React runs no onBlur for it. The focus
+  // may have gone elsewhere since, so it moves to the closed row only if it is nowhere.
   useEffect(() => {
+    const page = bodyRef.current?.ownerDocument;
     const focusedKey = focusedKeyRef.current;
-    if (focusedKey === undefined || rows.some((row) => row.key === focusedKey)) return;
+    if (!page || focusedKey === undefined || rows.some((row) => row.key === focusedKey)) return;
     focusedKeyRef.current = undefined;
+    if (page.activeElement && page.activeElement !== page.body) return;
     focusRow(rows.findIndex((row) => row.children.some((child) => rowKey(child) === focusedKey)));
   });
 
@@ -409,8 +412,11 @@ export function Table<T>({
                   setChosenKey(row.key);
                   focusedKeyRef.current = row.key;
                 }}
-                onBlur={() => {
-                  focusedKeyRef.current = undefined;
+                onBlur={({ currentTarget }) => {
+                  // Leaving the window blurs the row too, though it keeps the document's focus.
+                  if (!currentTarget.contains(currentTarget.ownerDocument.activeElement)) {
+                    focusedKeyRef.current = undefined;
+                  }
                 }}
                 onKeyDown={(event) => {
                   onKeyDown(event, row, index);

@@ -1724,9 +1724,11 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		bodyRef.current?.rows[index]?.focus();
 	};
 	useEffect(() => {
+		const page = bodyRef.current?.ownerDocument;
 		const focusedKey = focusedKeyRef.current;
-		if (focusedKey === void 0 || rows.some((row) => row.key === focusedKey)) return;
+		if (!page || focusedKey === void 0 || rows.some((row) => row.key === focusedKey)) return;
 		focusedKeyRef.current = void 0;
+		if (page.activeElement && page.activeElement !== page.body) return;
 		focusRow(rows.findIndex((row) => row.children.some((child) => rowKey(child) === focusedKey)));
 	});
 	const toggle = (row, index) => {
@@ -1829,8 +1831,8 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 									setChosenKey(row.key);
 									focusedKeyRef.current = row.key;
 								},
-								onBlur: () => {
-									focusedKeyRef.current = void 0;
+								onBlur: ({ currentTarget }) => {
+									if (!currentTarget.contains(currentTarget.ownerDocument.activeElement)) focusedKeyRef.current = void 0;
 								},
 								onKeyDown: (event) => {
 									onKeyDown(event, row, index);
