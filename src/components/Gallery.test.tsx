@@ -635,7 +635,7 @@ describe("Gallery loading the largest file", () => {
 });
 
 describe("Gallery on the server", () => {
-  it("puts the first picture in the HTML, loaded eagerly, without touching browser APIs", () => {
+  it("puts the first picture in the HTML, loaded eagerly", () => {
     const html = renderToString(<Gallery pictures={pictures} label="Lens photos" />);
     const firstImg = /<img[^>]*>/.exec(html)?.[0] ?? "";
     expect(firstImg).toContain('src="/front.jpg"');

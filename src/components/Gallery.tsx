@@ -147,7 +147,8 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   const large = useLargeFile(largest?.url, opened && !isLargest);
   if (!picture) return null;
 
-  const fullWidthPx = sharpWidthPx(large === "failed" ? loadedFile : largest);
+  // Only once open: a server has no screen to ask.
+  const fullWidthPx = opened ? sharpWidthPx(large === "failed" ? loadedFile : largest) : undefined;
   const enlargedFile = large === "ready" ? largest : loadedFile;
   const settle = (img: HTMLImageElement) => {
     const file = img.naturalWidth > 0 ? fileIn(img, files) : undefined;
