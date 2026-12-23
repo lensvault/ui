@@ -193,6 +193,11 @@ describe("Gallery", () => {
 
   it("zooms a picture and fits it again on a click, a step or the browser closing", async () => {
     vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(4000);
+    vi.spyOn(HTMLImageElement.prototype, "currentSrc", "get").mockImplementation(
+      function currentSrc(this: HTMLImageElement) {
+        return this.src;
+      },
+    );
     try {
       render(<Gallery pictures={pictures} label="Lens photos" />);
       fireEvent.load(galleryPicture());
