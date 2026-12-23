@@ -3,7 +3,7 @@ export interface TableColumn<T> {
     id: string;
     header: ReactNode;
     label?: string;
-    cell: (item: T) => ReactNode;
+    cell: (item: T, expandButton?: ReactNode) => ReactNode;
 }
 export interface TableProps<T> {
     items: readonly T[];
@@ -14,5 +14,6 @@ export interface TableProps<T> {
     className?: string;
     childItems?: (item: T) => readonly T[];
     expandLabel?: (item: T, children: readonly T[]) => string;
+    expandFrom?: "start" | "cell";
 }
-export declare function Table<T>({ items, rowKey, columns, caption, stickyHeader, className, childItems, expandLabel, }: TableProps<T>): import("react").JSX.Element;
+export declare function Table<T>({ items, rowKey, columns, caption, stickyHeader, className, childItems, expandLabel, expandFrom, }: TableProps<T>): import("react").JSX.Element;

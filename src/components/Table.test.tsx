@@ -487,3 +487,94 @@ describe("Table with expandable rows", () => {
     expect(container.querySelector("tr[tabindex]")).toBeNull();
   });
 });
+
+describe("Table that expands from a cell", () => {
+  const cellTable = (items: readonly Offer[] = offers) => (
+    <Table
+      items={items}
+      rowKey={(offer) => offer.id}
+      columns={[
+        {
+          id: "store",
+          header: "Store",
+          cell: (offer, expandButton) => (
+            <>
+              <a href={`/${offer.id}`}>{offer.store}</a>
+              {expandButton}
+            </>
+          ),
+        },
+        { id: "price", header: "Price", cell: (offer) => `$${String(offer.priceAud)}` },
+      ]}
+      caption="Offers"
+      childItems={(offer) => offer.others ?? []}
+      expandLabel={(_offer, others) => `${String(others.length)} other offers`}
+      expandFrom="cell"
+    />
+  );
+  const button = () => screen.getByRole("button", { name: "2 other offers" });
+
+  it("keeps no room for a caret on any row or the heading, open or closed", async () => {
+    const user = userEvent.setup();
+    const { container } = render(cellTable());
+    await user.click(button());
+    expect(bodyRows()).toHaveLength(4);
+    for (const lead of container.querySelectorAll(`.${s.lead ?? ""}`)) {
+      expect(lead.children).toHaveLength(1);
+    }
+    expect(container.querySelector(`.${s.caret ?? ""}`)).toBeNull();
+    expect(bodyRows().map((row) => row.classList.contains(s.flushChild ?? ""))).toEqual([
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it("gives a button only to a row that expands, which says its state and opens and closes the row", async () => {
+    const user = userEvent.setup();
+    render(cellTable());
+    expect(screen.getAllByRole("button")).toEqual([button()]);
+    expect(button()).toHaveAttribute("aria-expanded", "false");
+    await user.click(button());
+    expect(button()).toHaveAttribute("aria-expanded", "true");
+    expect(bodyRows()[0]).toHaveAttribute("aria-expanded", "true");
+    expect(rowStores()).toEqual(["Camera House", "Camera House kit", "Camera House used", "JB"]);
+    await user.click(button());
+    expect(rowStores()).toEqual(["Camera House", "JB"]);
+  });
+
+  it("works from the keyboard on the row and on the button, which only the active row has in the tab order", async () => {
+    const user = userEvent.setup();
+    render(cellTable());
+    await user.tab();
+    expect(bodyRows()[0]).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(bodyRows()).toHaveLength(4);
+    await user.keyboard("{ArrowLeft}");
+    expect(bodyRows()).toHaveLength(2);
+    await user.tab();
+    await user.tab();
+    expect(button()).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(bodyRows()).toHaveLength(4);
+    expect(button()).toHaveFocus();
+    await user.keyboard(" ");
+    expect(bodyRows()).toHaveLength(2);
+    act(() => {
+      bodyRows()[1]?.focus();
+    });
+    await waitFor(() => {
+      expect(button()).toHaveAttribute("tabindex", "-1");
+    });
+  });
+
+  it("says the button's words once: not in the row's description, nor in what it announces", async () => {
+    const user = userEvent.setup();
+    render(cellTable());
+    expect(bodyRows()[0]).not.toHaveAttribute("aria-describedby");
+    await user.click(button());
+    expect(screen.getByRole("status").textContent).toBe("Camera House: 2 rows shown");
+    expect(button()).toBeInTheDocument();
+  });
+});

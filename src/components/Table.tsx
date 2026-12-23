@@ -16,7 +16,7 @@ export interface TableColumn<T> {
   id: string;
   header: ReactNode;
   label?: string;
-  cell: (item: T) => ReactNode;
+  cell: (item: T, expandButton?: ReactNode) => ReactNode;
 }
 
 export interface TableProps<T> {
@@ -28,6 +28,7 @@ export interface TableProps<T> {
   className?: string;
   childItems?: (item: T) => readonly T[];
   expandLabel?: (item: T, children: readonly T[]) => string;
+  expandFrom?: "start" | "cell";
 }
 
 interface Row<T> {
@@ -77,6 +78,13 @@ const caretIcon = (
     <path d="M5 1.5 10.5 7 5 12.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
   </svg>
 );
+
+const rowName = (row: HTMLTableRowElement | undefined) => {
+  const cell = row?.cells[0]?.cloneNode(true);
+  if (!(cell instanceof Element)) return "";
+  cell.querySelector("[data-table-expand]")?.remove();
+  return cell.textContent.trim();
+};
 
 const px = (size: number) => `${String(size)}px`;
 
@@ -145,6 +153,7 @@ export function Table<T>({
   className,
   childItems,
   expandLabel = defaultExpandLabel,
+  expandFrom = "start",
 }: TableProps<T>) {
   const hydrated = useHydrated();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
@@ -185,6 +194,7 @@ export function Table<T>({
     });
   });
   const expandable = rows.some((row) => row.children.length > 0);
+  const caretColumn = expandable && expandFrom === "start";
   const tree = expandable && hydrated;
   const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
   const activeKey = rows.some((row) => row.key === chosenKey) ? chosenKey : rows[0]?.key;
@@ -237,8 +247,9 @@ export function Table<T>({
     const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
     if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
     setExpanded(next);
-    const name = rowElement?.cells[0]?.textContent.trim() ?? "";
-    setAnnouncement(`${name}: ${countRows(row.children.length)} ${open ? "shown" : "hidden"}`);
+    setAnnouncement(
+      `${rowName(rowElement)}: ${countRows(row.children.length)} ${open ? "shown" : "hidden"}`,
+    );
   };
 
   const keyAction = (key: string, row: Row<T>, index: number) => {
@@ -286,8 +297,9 @@ export function Table<T>({
   };
 
   const leadSpacer = (row: Row<T>, index: number) => {
+    if (!caretColumn) return null;
     if (row.parentKey !== undefined) return <span className={s.childIndent} />;
-    if (row.children.length === 0) return expandable && <span className={s.caretSpace} />;
+    if (row.children.length === 0) return <span className={s.caretSpace} />;
     // Mouse only: keyboard and screen reader users expand the focused row, as a treegrid does.
     return (
       <span
@@ -304,6 +316,23 @@ export function Table<T>({
     );
   };
 
+  const expandButton = (row: Row<T>, index: number) =>
+    expandFrom === "cell" && row.children.length > 0 ? (
+      <button
+        type="button"
+        className={s.expandButton}
+        aria-expanded={expanded.has(row.key)}
+        data-table-expand=""
+        onClick={() => {
+          setChosenKey(row.key);
+          toggle(row, index);
+        }}
+      >
+        {expandLabel(row.item, row.children)}
+        {caretIcon}
+      </button>
+    ) : undefined;
+
   return (
     <div ref={frameRef} className={cx(s.frame, stickyHeader && s.stickyHeader, className)}>
       <div ref={scrollerRef} className={s.scroller}>
@@ -319,7 +348,7 @@ export function Table<T>({
                 <th key={column.id} scope="col">
                   {columnIndex === 0 ? (
                     <div className={s.lead}>
-                      {expandable && <span className={s.caretSpace} />}
+                      {caretColumn && <span className={s.caretSpace} />}
                       <div>{column.header}</div>
                     </div>
                   ) : (
@@ -340,12 +369,15 @@ export function Table<T>({
                 aria-posinset={tree ? row.positionInSet : undefined}
                 aria-expanded={tree && row.children.length > 0 ? expanded.has(row.key) : undefined}
                 aria-describedby={
-                  tree && row.children.length > 0 ? expandLabelId(row.positionInSet) : undefined
+                  tree && caretColumn && row.children.length > 0
+                    ? expandLabelId(row.positionInSet)
+                    : undefined
                 }
                 className={cx(
                   s.row,
                   row.children.length > 0 && s.parent,
                   row.parentKey !== undefined && s.child,
+                  row.parentKey !== undefined && !caretColumn && s.flushChild,
                   row.lastInGroup && s.lastInGroup,
                   expanded.has(row.key) && s.open,
                   row.hiddenUntilExpanded && s.hiddenUntilExpanded,
@@ -362,7 +394,7 @@ export function Table<T>({
                     {columnIndex === 0 ? (
                       <div className={s.lead}>
                         {leadSpacer(row, index)}
-                        <div>{column.cell(row.item)}</div>
+                        <div>{column.cell(row.item, expandButton(row, index))}</div>
                       </div>
                     ) : (
                       <div>{column.cell(row.item)}</div>
@@ -387,6 +419,7 @@ export function Table<T>({
           </span>
           {rows.map(
             (row) =>
+              caretColumn &&
               row.children.length > 0 && (
                 <span key={row.key} id={expandLabelId(row.positionInSet)}>
                   {expandLabel(row.item, row.children)}
