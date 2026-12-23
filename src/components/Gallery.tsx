@@ -102,7 +102,8 @@ function fileIn(img: HTMLImageElement, files: readonly PictureFile[]): PictureFi
   return files.find(({ url }) => resolved(url) === img.currentSrc);
 }
 
-// One pixel of the file to one of the screen's, where that is enough larger to be worth a press.
+// The natural width is the window's for a file listed with its width (`sizes` is 100vw), and any
+// other file's own. The last is one pixel of a file listed with its width to one of the screen's.
 function zoomedWidthPx(img: HTMLImageElement, file: PictureFile | undefined): number {
   return Math.max(
     img.naturalWidth,
