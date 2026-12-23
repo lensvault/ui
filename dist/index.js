@@ -1650,16 +1650,17 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 	items.forEach((item, itemIndex) => {
 		const key = rowKey(item);
 		const children = childItems?.(item) ?? [];
+		const open = children.length > 0 && expanded.has(key);
 		rows.push({
 			item,
 			key,
 			positionInSet: itemIndex + 1,
 			setSize: items.length,
 			children,
+			open,
 			lastInGroup: false,
 			hiddenUntilExpanded: false
 		});
-		const open = expanded.has(key);
 		if (hydrated && !open) return;
 		children.forEach((child, index) => {
 			rows.push({
@@ -1669,6 +1670,7 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 				positionInSet: index + 1,
 				setSize: children.length,
 				children: [],
+				open: false,
 				lastInGroup: index === children.length - 1,
 				hiddenUntilExpanded: !open
 			});
@@ -1728,7 +1730,7 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		focusRow(rows.findIndex((row) => row.children.some((child) => rowKey(child) === focusedKey)));
 	});
 	const toggle = (row, index) => {
-		const open = !expanded.has(row.key);
+		const open = !row.open;
 		const next = new Set(expanded);
 		if (open) next.add(row.key);
 		else next.delete(row.key);
@@ -1740,7 +1742,6 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		setAnnouncement(`${rowName(rowElement)}: ${countRows(row.children.length)} ${open ? "shown" : "hidden"}`);
 	};
 	const keyAction = (key, row, index) => {
-		const open = expanded.has(row.key);
 		const parentIndex = rows.findIndex((each) => each.key === row.parentKey);
 		const moveTo = (target) => target >= 0 && target < rows.length && target !== index ? () => {
 			focusRow(target);
@@ -1753,8 +1754,8 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 			case "ArrowUp": return moveTo(index - 1);
 			case "Home": return moveTo(0);
 			case "End": return moveTo(rows.length - 1);
-			case "ArrowRight": return open ? void 0 : toggleOwn;
-			case "ArrowLeft": return open ? toggleOwn : moveTo(parentIndex);
+			case "ArrowRight": return row.open ? void 0 : toggleOwn;
+			case "ArrowLeft": return row.open ? toggleOwn : moveTo(parentIndex);
 			case "Enter":
 			case " ": return toggleOwn;
 			default: return;
@@ -1785,7 +1786,7 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 	const expandButton = (row, index) => expandFrom === "cell" && row.children.length > 0 ? /* @__PURE__ */ jsxs("button", {
 		type: "button",
 		className: Table_module_default.expandButton,
-		"aria-expanded": expanded.has(row.key),
+		"aria-expanded": row.open,
 		"data-table-expand": "",
 		onClick: () => {
 			setChosenKey(row.key);
@@ -1821,9 +1822,9 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 								"aria-level": tree ? row.parentKey === void 0 ? 1 : 2 : void 0,
 								"aria-setsize": tree ? row.setSize : void 0,
 								"aria-posinset": tree ? row.positionInSet : void 0,
-								"aria-expanded": tree && row.children.length > 0 ? expanded.has(row.key) : void 0,
+								"aria-expanded": tree && row.children.length > 0 ? row.open : void 0,
 								"aria-describedby": tree && caretColumn && row.children.length > 0 ? expandLabelId(row.positionInSet) : void 0,
-								className: cx(Table_module_default.row, row.children.length > 0 && Table_module_default.parent, row.parentKey !== void 0 && Table_module_default.child, row.parentKey !== void 0 && !caretColumn && Table_module_default.flushChild, row.lastInGroup && Table_module_default.lastInGroup, expanded.has(row.key) && Table_module_default.open, row.hiddenUntilExpanded && Table_module_default.hiddenUntilExpanded),
+								className: cx(Table_module_default.row, row.children.length > 0 && Table_module_default.parent, row.parentKey !== void 0 && Table_module_default.child, row.parentKey !== void 0 && !caretColumn && Table_module_default.flushChild, row.lastInGroup && Table_module_default.lastInGroup, row.open && Table_module_default.open, row.hiddenUntilExpanded && Table_module_default.hiddenUntilExpanded),
 								onFocus: () => {
 									setChosenKey(row.key);
 									focusedKeyRef.current = row.key;

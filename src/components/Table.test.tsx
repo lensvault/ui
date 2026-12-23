@@ -676,6 +676,19 @@ describe("Table whose site keeps the open rows", () => {
     expect(bodyRows()).toHaveLength(4);
   });
 
+  it("opens only rows that have children, whatever other keys it is given", () => {
+    render(table({ expandedKeys: new Set([parentKey, "camera-house-kit", "jb"]) }));
+    expect(bodyRows().map((row) => row.classList.contains(s.open ?? ""))).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+    focusRow(1);
+    fireEvent.keyDown(bodyRows()[1] ?? document.body, { key: "ArrowLeft" });
+    expect(bodyRows()[0]).toHaveFocus();
+  });
+
   it("moves the focus to a row the site closes when one of its children had it, and leaves it alone otherwise", () => {
     const { rerender } = render(table({ expandedKeys: new Set([parentKey]) }));
     focusRow(3);

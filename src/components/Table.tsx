@@ -40,6 +40,7 @@ interface Row<T> {
   positionInSet: number;
   setSize: number;
   children: readonly T[];
+  open: boolean;
   lastInGroup: boolean;
   hiddenUntilExpanded: boolean;
 }
@@ -178,16 +179,17 @@ export function Table<T>({
   items.forEach((item, itemIndex) => {
     const key = rowKey(item);
     const children = childItems?.(item) ?? [];
+    const open = children.length > 0 && expanded.has(key);
     rows.push({
       item,
       key,
       positionInSet: itemIndex + 1,
       setSize: items.length,
       children,
+      open,
       lastInGroup: false,
       hiddenUntilExpanded: false,
     });
-    const open = expanded.has(key);
     if (hydrated && !open) return;
     children.forEach((child, index) => {
       rows.push({
@@ -197,6 +199,7 @@ export function Table<T>({
         positionInSet: index + 1,
         setSize: children.length,
         children: [],
+        open: false,
         lastInGroup: index === children.length - 1,
         hiddenUntilExpanded: !open,
       });
@@ -257,7 +260,7 @@ export function Table<T>({
   });
 
   const toggle = (row: Row<T>, index: number) => {
-    const open = !expanded.has(row.key);
+    const open = !row.open;
     const next = new Set(expanded);
     if (open) next.add(row.key);
     else next.delete(row.key);
@@ -272,7 +275,6 @@ export function Table<T>({
   };
 
   const keyAction = (key: string, row: Row<T>, index: number) => {
-    const open = expanded.has(row.key);
     const parentIndex = rows.findIndex((each) => each.key === row.parentKey);
     const moveTo = (target: number) =>
       target >= 0 && target < rows.length && target !== index
@@ -296,9 +298,9 @@ export function Table<T>({
       case "End":
         return moveTo(rows.length - 1);
       case "ArrowRight":
-        return open ? undefined : toggleOwn;
+        return row.open ? undefined : toggleOwn;
       case "ArrowLeft":
-        return open ? toggleOwn : moveTo(parentIndex);
+        return row.open ? toggleOwn : moveTo(parentIndex);
       case "Enter":
       case " ":
         return toggleOwn;
@@ -340,7 +342,7 @@ export function Table<T>({
       <button
         type="button"
         className={s.expandButton}
-        aria-expanded={expanded.has(row.key)}
+        aria-expanded={row.open}
         data-table-expand=""
         onClick={() => {
           setChosenKey(row.key);
@@ -386,7 +388,7 @@ export function Table<T>({
                 aria-level={tree ? (row.parentKey === undefined ? 1 : 2) : undefined}
                 aria-setsize={tree ? row.setSize : undefined}
                 aria-posinset={tree ? row.positionInSet : undefined}
-                aria-expanded={tree && row.children.length > 0 ? expanded.has(row.key) : undefined}
+                aria-expanded={tree && row.children.length > 0 ? row.open : undefined}
                 aria-describedby={
                   tree && caretColumn && row.children.length > 0
                     ? expandLabelId(row.positionInSet)
@@ -398,7 +400,7 @@ export function Table<T>({
                   row.parentKey !== undefined && s.child,
                   row.parentKey !== undefined && !caretColumn && s.flushChild,
                   row.lastInGroup && s.lastInGroup,
-                  expanded.has(row.key) && s.open,
+                  row.open && s.open,
                   row.hiddenUntilExpanded && s.hiddenUntilExpanded,
                 )}
                 onFocus={() => {
