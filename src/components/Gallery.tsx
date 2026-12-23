@@ -129,6 +129,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   // The width it zoomed to is kept, so the size stays if the file it goes by then fails.
   const [full, setFull] = useState<{ src: string; widthPx: number }>();
   const atFull = full !== undefined;
+  const [enlargedUrl, setEnlargedUrl] = useState<string>();
   const stageRef = useRef<HTMLDivElement>(null);
   const enlargeRef = useRef<HTMLButtonElement>(null);
   const smallRef = useRef<HTMLImageElement>(null);
@@ -158,9 +159,12 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   const sharpestFile = large === "failed" ? loadedFile : largest;
   const fallbackFile =
     large === "failed" && settled.has(picture.src) ? { url: picture.src } : undefined;
-  const canFull = loadedFile !== undefined || large === "ready";
   const enlargedFile: PictureFile | undefined =
     large === "ready" ? largest : (loadedFile ?? fallbackFile);
+  const canFull =
+    loadedFile !== undefined ||
+    large === "ready" ||
+    (enlargedFile !== undefined && enlargedFile.url === enlargedUrl);
   const settle = (img: HTMLImageElement) => {
     const file = img.naturalWidth > 0 ? fileIn(img, files) : undefined;
     setSettled((all) =>
@@ -475,6 +479,12 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
               alt={picture.alt}
               decoding="sync"
               draggable={false}
+              onLoad={() => {
+                setEnlargedUrl(enlargedFile?.url);
+              }}
+              onError={() => {
+                setEnlargedUrl(undefined);
+              }}
             />
           </div>
           <span className={s.loadingLarger} data-fades>

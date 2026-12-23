@@ -668,6 +668,27 @@ describe("Gallery loading the largest file", () => {
     expect(big().parentElement).toHaveAttribute("data-full", "false");
   });
 
+  it("zooms src once it has loaded when every listed file failed, and not if it fails too", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(1000);
+    render(<Gallery pictures={[{ ...side, src: "/plain.jpg" }]} label="Photos" />);
+    fireEvent.error(galleryPicture());
+    fireEvent.click(enlarge());
+    await settle(0, "fail");
+    expect(big()).toHaveAttribute("src", "/plain.jpg");
+    const area = big().parentElement;
+    fireEvent.click(big());
+    expect(area).toHaveAttribute("data-full", "false");
+    fireEvent.error(big());
+    expect(area).toHaveAttribute("data-can-full", "false");
+    fireEvent.click(big());
+    expect(area).toHaveAttribute("data-full", "false");
+    fireEvent.load(big());
+    expect(area).toHaveAttribute("data-can-full", "true");
+    fireEvent.click(big());
+    expect(area).toHaveAttribute("data-full", "true");
+    expect(big().getAttribute("style")).toBe("width: 1500px;");
+  });
+
   it("fades the corner spinner with the buttons on closing, even one that starts as it closes", async () => {
     const animate = vi.fn(() => {
       throw new Error("Can't animate this");

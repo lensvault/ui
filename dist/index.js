@@ -816,6 +816,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 	const [opened, setOpened] = useState(false);
 	const [full, setFull] = useState();
 	const atFull = full !== void 0;
+	const [enlargedUrl, setEnlargedUrl] = useState();
 	const stageRef = useRef(null);
 	const enlargeRef = useRef(null);
 	const smallRef = useRef(null);
@@ -839,8 +840,8 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 	if (!picture) return null;
 	const sharpestFile = large === "failed" ? loadedFile : largest;
 	const fallbackFile = large === "failed" && settled.has(picture.src) ? { url: picture.src } : void 0;
-	const canFull = loadedFile !== void 0 || large === "ready";
 	const enlargedFile = large === "ready" ? largest : loadedFile ?? fallbackFile;
+	const canFull = loadedFile !== void 0 || large === "ready" || enlargedFile !== void 0 && enlargedFile.url === enlargedUrl;
 	const settle = (img) => {
 		const file = img.naturalWidth > 0 ? fileIn(img, files) : void 0;
 		setSettled((all) => all.has(picture.src) && all.get(picture.src)?.url === file?.url ? all : new Map(all).set(picture.src, file));
@@ -1100,7 +1101,13 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 								style: full && { width: `${String(full.widthPx)}px` },
 								alt: picture.alt,
 								decoding: "sync",
-								draggable: false
+								draggable: false,
+								onLoad: () => {
+									setEnlargedUrl(enlargedFile?.url);
+								},
+								onError: () => {
+									setEnlargedUrl(void 0);
+								}
 							}, picture.src)]
 						}),
 						/* @__PURE__ */ jsx("span", {
