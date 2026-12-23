@@ -20,6 +20,15 @@ describe("pictureFiles", () => {
     ]);
   });
 
+  it("adds src as the 1x file, as a browser does, unless there is one or the list has widths", () => {
+    expect(pictureFiles({ src: "/a.jpg", srcSet: "/a@2x.jpg 2x" })).toEqual([
+      { url: "/a.jpg" },
+      { url: "/a@2x.jpg", srcSet: "/a@2x.jpg 2x" },
+    ]);
+    expect(urls("/a@2x.jpg 2x, /a.jpg 1x").map(([url]) => url)).toEqual(["/a.jpg", "/a@2x.jpg"]);
+    expect(urls("/a.jpg 640w").map(([url]) => url)).toEqual(["/a.jpg"]);
+  });
+
   it("takes entries that give a height too, before or after the width", () => {
     expect(urls("/a.jpg 640w 480h, /b.jpg 1200h 1600w")).toEqual([
       ["/a.jpg", 640],

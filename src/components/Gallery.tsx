@@ -91,7 +91,6 @@ function commitNow(update: () => void) {
 }
 
 function fileIn(img: HTMLImageElement, files: readonly PictureFile[]): PictureFile | undefined {
-  if (files.length === 1) return files[0];
   return files.find(({ url }) => new URL(url, img.baseURI).href === img.currentSrc);
 }
 

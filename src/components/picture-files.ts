@@ -5,19 +5,19 @@ export interface PictureFile {
   readonly widthPx?: number | undefined;
 }
 
-interface Listed {
-  readonly url: string;
+interface Listed extends PictureFile {
   readonly size: number;
-  readonly unit: "w" | "x";
 }
 
 function listed(srcSet: string): Listed[] {
-  return [
-    ...srcSet.matchAll(/(\S*[^,\s])(?:\s+\d+h)?(?:\s+([\d.]+)([wx]))?(?:\s+\d+h)?\s*(?:,|$)/g),
-  ].map(([, url = "", size = "1", unit]) => ({
+  const entries = srcSet.matchAll(
+    /(\S*[^,\s])(?:\s+\d+h)?(?:\s+([\d.]+)([wx]))?(?:\s+\d+h)?\s*(?:,|$)/g,
+  );
+  return [...entries].map(([, url = "", size = "1", unit = "x"]) => ({
     url,
+    srcSet: `${url} ${size}${unit}`,
+    widthPx: unit === "w" ? Number(size) : undefined,
     size: Number(size),
-    unit: unit === "w" ? "w" : "x",
   }));
 }
 
@@ -28,11 +28,12 @@ export function pictureFiles({
   readonly src: string;
   readonly srcSet?: string | undefined;
 }): readonly PictureFile[] {
-  const files = listed(srcSet ?? "").sort((a, b) => a.size - b.size);
-  if (files.length === 0) return [{ url: src }];
-  return files.map(({ url, size, unit }) => ({
-    url,
-    srcSet: `${url} ${String(size)}${unit}`,
-    widthPx: unit === "w" ? size : undefined,
-  }));
+  const files = listed(srcSet ?? "");
+  // As a browser does: `src` is the 1x file unless the list has one or goes by width.
+  if (!files.some(({ widthPx, size }) => widthPx !== undefined || size === 1)) {
+    files.push({ url: src, size: 1 });
+  }
+  return files
+    .sort((a, b) => a.size - b.size)
+    .map(({ url, srcSet: entry, widthPx }) => ({ url, srcSet: entry, widthPx }));
 }

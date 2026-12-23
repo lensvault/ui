@@ -496,6 +496,24 @@ describe("Gallery loading the largest file", () => {
     expect(asked()).toEqual([]);
   });
 
+  it("shows src, the 1x file, until a denser file is ready, asking for that only when enlarged", async () => {
+    render(
+      <Gallery
+        pictures={[{ src: "/a.jpg", srcSet: "/a@2x.jpg 2x", alt: "Dense" }]}
+        label="Photos"
+      />,
+    );
+    fireEvent.load(galleryPicture());
+    expect(big()).toHaveAttribute("src", "/a.jpg");
+    expect(big()).not.toHaveAttribute("srcset");
+    expect(asked()).toEqual([]);
+    fireEvent.click(enlarge());
+    expect(asked()).toEqual(["/a@2x.jpg"]);
+    expect(big()).toHaveAttribute("src", "/a.jpg");
+    await settle(0, "finish");
+    expect(big()).toHaveAttribute("srcset", "/a@2x.jpg 2x");
+  });
+
   it("zooms to the largest file's own width, or the window's if that is wider, before it has loaded", async () => {
     openLoaded();
     fireEvent.click(big());

@@ -648,19 +648,23 @@ var Gallery_module_default = {
 };
 // src/components/picture-files.ts
 function listed(srcSet) {
-	return [...srcSet.matchAll(/(\S*[^,\s])(?:\s+\d+h)?(?:\s+([\d.]+)([wx]))?(?:\s+\d+h)?\s*(?:,|$)/g)].map(([, url = "", size = "1", unit]) => ({
+	return [...srcSet.matchAll(/(\S*[^,\s])(?:\s+\d+h)?(?:\s+([\d.]+)([wx]))?(?:\s+\d+h)?\s*(?:,|$)/g)].map(([, url = "", size = "1", unit = "x"]) => ({
 		url,
-		size: Number(size),
-		unit: unit === "w" ? "w" : "x"
+		srcSet: `${url} ${size}${unit}`,
+		widthPx: unit === "w" ? Number(size) : void 0,
+		size: Number(size)
 	}));
 }
 function pictureFiles({ src, srcSet }) {
-	const files = listed(srcSet ?? "").sort((a, b) => a.size - b.size);
-	if (files.length === 0) return [{ url: src }];
-	return files.map(({ url, size, unit }) => ({
+	const files = listed(srcSet ?? "");
+	if (!files.some(({ widthPx, size }) => widthPx !== void 0 || size === 1)) files.push({
+		url: src,
+		size: 1
+	});
+	return files.sort((a, b) => a.size - b.size).map(({ url, srcSet: entry, widthPx }) => ({
 		url,
-		srcSet: `${url} ${String(size)}${unit}`,
-		widthPx: unit === "w" ? size : void 0
+		srcSet: entry,
+		widthPx
 	}));
 }
 var Spinner_module_default = {
@@ -771,7 +775,6 @@ function commitNow(update) {
 	flushSync(update);
 }
 function fileIn(img, files) {
-	if (files.length === 1) return files[0];
 	return files.find(({ url }) => new URL(url, img.baseURI).href === img.currentSrc);
 }
 function sharpWidthPx(file) {
