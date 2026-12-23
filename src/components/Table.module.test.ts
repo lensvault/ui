@@ -38,4 +38,14 @@ describe("Table.module.css", () => {
     expect(first).toEqual(["left: auto"]);
     expect(css.match(/\.stickyHeader/g)).toHaveLength(rules.length);
   });
+
+  it("limits the first column by the page's width less its gutters until the table is measured, so rows keep their height", () => {
+    expect(css).toMatch(
+      /\n\.lead \{[^}]*max-width: calc\(0\.7 \* var\(--table-box-width, calc\(100vw - 2 \* var\(--lv-gap-l\)\)\)\);/,
+    );
+  });
+
+  it("centres the first heading on the caret's space, level with the other headings", () => {
+    expect(css).toMatch(/\n\.table thead \.lead \{\s*align-items: center;\s*\}/);
+  });
 });

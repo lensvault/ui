@@ -981,12 +981,18 @@
   }
 }
 
+/* Until Table.tsx has measured the box, the page's width less its gutters stands in for it. A
+   narrower guess wraps long names that unwrap once it's measured, so the rows jump. */
 .lv-Table-lead {
   display: flex;
   align-items: flex-start;
   gap: var(--lv-gap-xs);
-  max-width: calc(0.7 * var(--table-box-width, 70vw));
+  max-width: calc(0.7 * var(--table-box-width, calc(100vw - 2 * var(--lv-gap-l))));
   overflow-wrap: break-word;
+}
+
+.lv-Table-table thead .lv-Table-lead {
+  align-items: center;
 }
 
 .lv-Table-caret,
