@@ -46,7 +46,9 @@ export function pictureFiles({
   if (!files.some(({ widthPx, size }) => widthPx !== undefined || size === 1)) {
     files.push({ url: src, size: 1 });
   }
+  // Of two entries of one size a browser only ever uses the first.
   return files
     .sort((a, b) => a.size - b.size)
+    .filter(({ size }, at, sorted) => size !== sorted[at - 1]?.size)
     .map(({ url, srcSet: entry, widthPx }) => ({ url, srcSet: entry, widthPx }));
 }

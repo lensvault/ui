@@ -679,7 +679,7 @@ function pictureFiles({ src, srcSet }) {
 		url: src,
 		size: 1
 	});
-	return files.sort((a, b) => a.size - b.size).map(({ url, srcSet: entry, widthPx }) => ({
+	return files.sort((a, b) => a.size - b.size).filter(({ size }, at, sorted) => size !== sorted[at - 1]?.size).map(({ url, srcSet: entry, widthPx }) => ({
 		url,
 		srcSet: entry,
 		widthPx

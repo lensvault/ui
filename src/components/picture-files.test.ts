@@ -65,6 +65,17 @@ describe("pictureFiles", () => {
     },
   );
 
+  it("takes the first of two entries of the same size, as a browser does", () => {
+    expect(urls("/a.jpg 640w, /b.jpg 1600w, /c.jpg 1600w")).toEqual([
+      ["/a.jpg", 640],
+      ["/b.jpg", 1600],
+    ]);
+    expect(urls("/a.jpg, /b.jpg 2x, /c.jpg 2x, /d.jpg 1x").map(([url]) => url)).toEqual([
+      "/a.jpg",
+      "/b.jpg",
+    ]);
+  });
+
   it("skips empty entries and reads an entry without a descriptor as 1x", () => {
     expect(pictureFiles({ src: "/src.jpg", srcSet: " ,, /a.jpg,, /b.jpg 1.5x , " })).toEqual([
       { url: "/a.jpg", srcSet: "/a.jpg 1x" },
