@@ -9,10 +9,10 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 1. Install it at a tag:
 
    ```sh
-   pnpm add github:lensvault/ui#v0.10.0
+   pnpm add github:lensvault/ui#v0.11.0
    ```
 
-   (`npm install github:lensvault/ui#v0.10.0` works the same way.)
+   (`npm install github:lensvault/ui#v0.11.0` works the same way.)
 
 2. Define the site's theme. A missing token is a type error:
 
@@ -140,6 +140,7 @@ import { Table } from "@lensvault/ui";
 ```
 
 - `childItems` makes a row expandable: a caret at its start shows its children under it, with the same columns and the first cell indented. Children are the same kind of thing as their parent; a row's details go in a modal or on its own page instead. One level only, and every `rowKey` is unique across parents and children. The caret is for the mouse; `expandLabel` describes the row to screen readers. Without it the description is "2 more rows".
+- `expandFrom="cell"` moves the caret into the first column's cell, so rows keep no room for it at their start. The first column's `cell` gets a button as its second argument, only on a row that expands, and must show it: `cell: (lens, expandButton) => <>{lens.name} {expandButton}</>`. The button shows `expandLabel` with a small arrow, so word the label as text on the page ("2 other versions"). It is a real button, after the row in the tab order, and hidden without JavaScript. Children aren't indented; a line down their edge ties them to their parent, except in a window narrower than 600px, where they sit inside its card with no line.
 - A table with expandable rows is one tab stop. ↑ and ↓ (and Home and End) move between rows, → expands, ← collapses or goes to the parent, Enter or Space toggles; when ← or → has nothing to do, it scrolls the table sideways. The controls of the focused row (links, buttons, fields, `summary`, editable text) come next in the tab order; those in other rows are taken out of it, including ones added later.
 - A table with expandable rows is a treegrid to screen readers: each row says its level, its place among its siblings and whether it is expanded, and the table describes the arrow keys. A table without them stays a plain table.
 - The server's HTML has every row expanded. With JavaScript on, CSS hides the children until their row is expanded, so it hydrates collapsed; without it, every row shows, the carets are hidden and the table is a plain table.

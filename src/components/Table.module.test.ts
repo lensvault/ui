@@ -38,4 +38,33 @@ describe("Table.module.css", () => {
     expect(first).toEqual(["left: auto"]);
     expect(css.match(/\.stickyHeader/g)).toHaveLength(rules.length);
   });
+
+  it("limits the first column by the page's width less its gutters until the table is measured, so rows keep their height", () => {
+    expect(css).toMatch(
+      /\n\.lead \{[^}]*max-width: calc\(0\.7 \* var\(--table-box-width, calc\(100vw - 2 \* var\(--lv-gap-l\)\)\)\);/,
+    );
+  });
+
+  it("centres the first heading on the caret's space, level with the other headings", () => {
+    expect(css).toMatch(/\n\.table thead \.lead \{\s*align-items: center;\s*\}/);
+  });
+
+  it("ties child rows to their parent in forced colours, which drop shadows, with a line that takes no room and isn't on cards", () => {
+    const forced =
+      /\n@media \(forced-colors: active\) and \(width >= 600px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ??
+      "";
+    const line = /\.flushChild > td:first-child::before \{([^}]*)\}/.exec(forced)?.[1] ?? "";
+    expect(line).toMatch(/position: absolute;/);
+    expect(line).toMatch(/border-left: 2px solid;/);
+    expect(css.match(/\.flushChild[^{]*::before/g)).toHaveLength(1);
+  });
+
+  it("turns a cell button's arrow by the button's own state, so a closed table inside an open row keeps its arrows closed", () => {
+    const turned = [
+      ...css.matchAll(/\n([^{}\n]*\.expandButton[^{}\n]*) \{\s*transform: rotate\(-90deg\);/g),
+    ];
+    expect(turned.map(([, selector]) => selector)).toEqual([
+      '.expandButton[aria-expanded="true"] svg',
+    ]);
+  });
 });

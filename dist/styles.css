@@ -981,12 +981,18 @@
   }
 }
 
+/* Until Table.tsx has measured the box, the page's width less its gutters stands in for it. A
+   narrower guess wraps long names that unwrap once it's measured, so the rows jump. */
 .lv-Table-lead {
   display: flex;
   align-items: flex-start;
   gap: var(--lv-gap-xs);
-  max-width: calc(0.7 * var(--table-box-width, 70vw));
+  max-width: calc(0.7 * var(--table-box-width, calc(100vw - 2 * var(--lv-gap-l))));
   overflow-wrap: break-word;
+}
+
+.lv-Table-table thead .lv-Table-lead {
+  align-items: center;
 }
 
 .lv-Table-caret,
@@ -1012,18 +1018,71 @@
   cursor: pointer;
 }
 
-.lv-Table-caret svg {
+.lv-Table-caret svg,
+.lv-Table-expandButton svg {
+  flex: none;
   width: 12px;
   height: 12px;
   transition: transform 0.15s;
+}
+
+.lv-Table-expandButton svg {
+  transform: rotate(90deg);
 }
 
 .lv-Table-open .lv-Table-caret svg {
   transform: rotate(90deg);
 }
 
+.lv-Table-expandButton[aria-expanded="true"] svg {
+  transform: rotate(-90deg);
+}
+
 .lv-Table-caret:hover {
   background: var(--lv-raised);
+}
+
+.lv-Table-expandButton {
+  display: inline-flex;
+  gap: var(--lv-gap-xs);
+  align-items: center;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lv-radius-small);
+  background: none;
+  color: var(--lv-muted);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lv-Table-expandButton:hover {
+  color: var(--lv-ink);
+}
+
+.lv-Table-expandButton:focus-visible {
+  outline: 2px solid var(--lv-selected);
+  outline-offset: 2px;
+}
+
+/* With no caret column to indent past, a line down the edge says which rows belong to the one above. */
+.lv-Table-flushChild > td:first-child {
+  box-shadow: inset 2px 0 var(--lv-muted);
+}
+
+/* Forced colours drop box shadows but keep borders, in the system's text colour. */
+@media (forced-colors: active) and (width >= 600px) {
+  .lv-Table-flushChild > td:first-child::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-left: 2px solid;
+    content: "";
+    pointer-events: none;
+  }
 }
 
 .lv-Table-row:focus-visible {
@@ -1074,10 +1133,15 @@
   .lv-Table-caret {
     visibility: hidden;
   }
+
+  .lv-Table-expandButton {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lv-Table-caret svg {
+  .lv-Table-caret svg,
+  .lv-Table-expandButton svg {
     transition: none;
   }
 }
@@ -1161,6 +1225,10 @@
   .lv-Table-lastInGroup {
     border-bottom-left-radius: var(--lv-radius);
     border-bottom-right-radius: var(--lv-radius);
+  }
+
+  .lv-Table-flushChild > td:first-child {
+    box-shadow: none;
   }
 
   .lv-Table-row:focus-visible {

@@ -102,12 +102,18 @@
   }
 }
 
+/* Until Table.tsx has measured the box, the page's width less its gutters stands in for it. A
+   narrower guess wraps long names that unwrap once it's measured, so the rows jump. */
 .lead {
   display: flex;
   align-items: flex-start;
   gap: var(--lv-gap-xs);
-  max-width: calc(0.7 * var(--table-box-width, 70vw));
+  max-width: calc(0.7 * var(--table-box-width, calc(100vw - 2 * var(--lv-gap-l))));
   overflow-wrap: break-word;
+}
+
+.table thead .lead {
+  align-items: center;
 }
 
 .caret,
@@ -133,18 +139,71 @@
   cursor: pointer;
 }
 
-.caret svg {
+.caret svg,
+.expandButton svg {
+  flex: none;
   width: 12px;
   height: 12px;
   transition: transform 0.15s;
+}
+
+.expandButton svg {
+  transform: rotate(90deg);
 }
 
 .open .caret svg {
   transform: rotate(90deg);
 }
 
+.expandButton[aria-expanded="true"] svg {
+  transform: rotate(-90deg);
+}
+
 .caret:hover {
   background: var(--lv-raised);
+}
+
+.expandButton {
+  display: inline-flex;
+  gap: var(--lv-gap-xs);
+  align-items: center;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lv-radius-small);
+  background: none;
+  color: var(--lv-muted);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.expandButton:hover {
+  color: var(--lv-ink);
+}
+
+.expandButton:focus-visible {
+  outline: 2px solid var(--lv-selected);
+  outline-offset: 2px;
+}
+
+/* With no caret column to indent past, a line down the edge says which rows belong to the one above. */
+.flushChild > td:first-child {
+  box-shadow: inset 2px 0 var(--lv-muted);
+}
+
+/* Forced colours drop box shadows but keep borders, in the system's text colour. */
+@media (forced-colors: active) and (width >= 600px) {
+  .flushChild > td:first-child::before {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-left: 2px solid;
+    content: "";
+    pointer-events: none;
+  }
 }
 
 .row:focus-visible {
@@ -195,10 +254,15 @@
   .caret {
     visibility: hidden;
   }
+
+  .expandButton {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .caret svg {
+  .caret svg,
+  .expandButton svg {
     transition: none;
   }
 }
@@ -282,6 +346,10 @@
   .lastInGroup {
     border-bottom-left-radius: var(--lv-radius);
     border-bottom-right-radius: var(--lv-radius);
+  }
+
+  .flushChild > td:first-child {
+    box-shadow: none;
   }
 
   .row:focus-visible {
