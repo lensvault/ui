@@ -647,13 +647,26 @@ var Gallery_module_default = {
 	close: "lv-Gallery-close"
 };
 // src/components/picture-files.ts
-function listed(srcSet) {
-	return [...srcSet.matchAll(/(\S*[^,\s])(?:\s+\d+h)?(?:\s+([\d.]+)([wx]))?(?:\s+\d+h)?\s*(?:,|$)/g)].map(([, url = "", size = "1", unit = "x"]) => ({
+var widthDescriptor = /^(?:\d+h\s+)?(\d+)w(?:\s+\d+h)?$/;
+var densityDescriptor = /^(\d*\.?\d+(?:[eE][+-]?\d+)?)x$/;
+function listedFile(url, descriptors) {
+	const width = widthDescriptor.exec(descriptors)?.[1];
+	if (width !== void 0) return {
 		url,
-		srcSet: `${url} ${size}${unit}`,
-		widthPx: unit === "w" ? Number(size) : void 0,
-		size: Number(size)
-	}));
+		srcSet: `${url} ${width}w`,
+		widthPx: Number(width),
+		size: Number(width)
+	};
+	const density = densityDescriptor.exec(descriptors || "1x")?.[1];
+	if (density === void 0) return void 0;
+	return {
+		url,
+		srcSet: `${url} ${density}x`,
+		size: Number(density)
+	};
+}
+function listed(srcSet) {
+	return [...srcSet.matchAll(/[\s,]*(\S*[^\s,])([^,]*)/g)].map(([, url = "", descriptors = ""]) => listedFile(url, descriptors.trim())).filter((file) => file !== void 0);
 }
 function pictureFiles({ src, srcSet }) {
 	const files = listed(srcSet ?? "");

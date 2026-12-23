@@ -36,6 +36,21 @@ describe("pictureFiles", () => {
     ]);
   });
 
+  it.each(["2X", "foo", "-2x", "1.5w", "640w 2x", "2x 480h", "480h", "640 w"])(
+    "passes over an entry with the invalid descriptor %s, as a browser does",
+    (descriptor) => {
+      expect(urls(`/bad.jpg ${descriptor}, /a.jpg 640w`)).toEqual([["/a.jpg", 640]]);
+      expect(urls(`/bad.jpg ${descriptor}`)).toEqual([["/src.jpg", undefined]]);
+    },
+  );
+
+  it("skips empty entries and reads an entry without a descriptor as 1x", () => {
+    expect(pictureFiles({ src: "/src.jpg", srcSet: " ,, /a.jpg,, /b.jpg 1.5x , " })).toEqual([
+      { url: "/a.jpg", srcSet: "/a.jpg 1x" },
+      { url: "/b.jpg", srcSet: "/b.jpg 1.5x" },
+    ]);
+  });
+
   it("keeps commas inside an address", () => {
     expect(urls("/w_800,h_600/a.jpg 800w, /w_400,h_300/a.jpg 400w")).toEqual([
       ["/w_400,h_300/a.jpg", 400],

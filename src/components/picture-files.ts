@@ -9,16 +9,25 @@ interface Listed extends PictureFile {
   readonly size: number;
 }
 
+const widthDescriptor = /^(?:\d+h\s+)?(\d+)w(?:\s+\d+h)?$/;
+const densityDescriptor = /^(\d*\.?\d+(?:[eE][+-]?\d+)?)x$/;
+
+function listedFile(url: string, descriptors: string): Listed | undefined {
+  const width = widthDescriptor.exec(descriptors)?.[1];
+  if (width !== undefined) {
+    return { url, srcSet: `${url} ${width}w`, widthPx: Number(width), size: Number(width) };
+  }
+  const density = densityDescriptor.exec(descriptors || "1x")?.[1];
+  if (density === undefined) return undefined;
+  return { url, srcSet: `${url} ${density}x`, size: Number(density) };
+}
+
+// As a browser does, an entry whose descriptors aren't valid is passed over.
 function listed(srcSet: string): Listed[] {
-  const entries = srcSet.matchAll(
-    /(\S*[^,\s])(?:\s+\d+h)?(?:\s+([\d.]+)([wx]))?(?:\s+\d+h)?\s*(?:,|$)/g,
-  );
-  return [...entries].map(([, url = "", size = "1", unit = "x"]) => ({
-    url,
-    srcSet: `${url} ${size}${unit}`,
-    widthPx: unit === "w" ? Number(size) : undefined,
-    size: Number(size),
-  }));
+  const entries = srcSet.matchAll(/[\s,]*(\S*[^\s,])([^,]*)/g);
+  return [...entries]
+    .map(([, url = "", descriptors = ""]) => listedFile(url, descriptors.trim()))
+    .filter((file) => file !== undefined);
 }
 
 export function pictureFiles({
