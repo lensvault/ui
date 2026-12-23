@@ -416,7 +416,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lv-Gallery-loadingLarger > * {
+  .lv-Gallery-loadingLarger > [role="status"] {
     animation: lv-Gallery-breathe 2s ease-in-out infinite alternate;
   }
 }

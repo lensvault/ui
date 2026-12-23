@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { Spinner } from "./Spinner.js";
 
 describe("Gallery.module.css", () => {
   const css = readFileSync(join(import.meta.dirname, "Gallery.module.css"), "utf8");
@@ -30,13 +33,36 @@ describe("Gallery.module.css", () => {
     expect(/\.prev \{([^}]*)\}/.exec(css)?.[1]).toMatch(/right: calc\(.*var\(--arrow-size\)\);/);
   });
 
-  it("keeps the spinner for a larger picture small, in a corner, out of the pointer's way, and still for reduced motion", () => {
+  it("keeps the spinner for a larger picture small, in a corner, out of the pointer's way", () => {
     const corner = /\n\.loadingLarger \{([^}]*)\}/.exec(css)?.[1] ?? "";
     for (const rule of ["position: absolute;", "bottom: ", "left: ", "pointer-events: none;"]) {
       expect(corner).toContain(rule);
     }
-    expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{\s*\.loadingLarger > \* \{\s*animation: breathe /,
-    );
+  });
+
+  it("stops that spinner turning for reduced motion, whichever stylesheet comes last", () => {
+    const spinnerCss = readFileSync(join(import.meta.dirname, "Spinner.module.css"), "utf8");
+    const reduced = [
+      ...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{((?:[^{}]|\{[^{}]*\})*)\}/g),
+    ].map(([, rules]) => rules ?? "");
+    const style = document.createElement("style");
+    const corner = document.createElement("span");
+    corner.className = "loadingLarger";
+    corner.innerHTML = renderToStaticMarkup(createElement(Spinner));
+    const spinner = corner.firstElementChild ?? corner;
+    spinner.className = "spinner";
+    document.body.append(style, corner);
+    const animation = () => getComputedStyle(spinner).animation;
+    try {
+      style.textContent = spinnerCss;
+      expect(animation()).toContain("spin");
+      style.textContent = [...reduced, spinnerCss].join("\n");
+      expect(animation()).toContain("breathe");
+      style.textContent = [spinnerCss, ...reduced].join("\n");
+      expect(animation()).toContain("breathe");
+    } finally {
+      style.remove();
+      corner.remove();
+    }
   });
 });

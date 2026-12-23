@@ -59,7 +59,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loadingLarger > * {
+  .loadingLarger > [role="status"] {
     animation: breathe 2s ease-in-out infinite alternate;
   }
 }
