@@ -104,12 +104,16 @@ export function Popover({ label, children }: { label: ReactNode; children: React
         setOpen(false);
       }
     };
-    // Taken before anything else sees it, so a dialog around the popover stays open.
+    // Taken before anything else sees it, so a dialog around the popover stays open. One pressed
+    // in something beside the popover, such as a dialog opened over it, isn't the popover's.
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      const wrap = wrapRef.current;
+      if (event.key !== "Escape" || event.isComposing) return;
+      if (!wrap || !(event.target instanceof Node)) return;
+      if (!wrap.contains(event.target) && !event.target.contains(wrap)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (wrapRef.current?.contains(document.activeElement)) buttonRef.current?.focus();
+      buttonRef.current?.focus();
       setOpen(false);
     };
     document.addEventListener("pointerdown", closeIfOutside);

@@ -1434,10 +1434,13 @@ function Popover({ label, children }) {
 			if (!(event.target instanceof Node) || !wrapRef.current?.contains(event.target)) setOpen(false);
 		};
 		const closeOnEscape = (event) => {
-			if (event.key !== "Escape") return;
+			const wrap = wrapRef.current;
+			if (event.key !== "Escape" || event.isComposing) return;
+			if (!wrap || !(event.target instanceof Node)) return;
+			if (!wrap.contains(event.target) && !event.target.contains(wrap)) return;
 			event.preventDefault();
 			event.stopPropagation();
-			if (wrapRef.current?.contains(document.activeElement)) buttonRef.current?.focus();
+			buttonRef.current?.focus();
 			setOpen(false);
 		};
 		document.addEventListener("pointerdown", closeIfOutside);

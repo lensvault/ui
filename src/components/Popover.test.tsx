@@ -55,6 +55,45 @@ describe("Popover", () => {
     expect(outside).toHaveBeenCalledExactlyOnceWith("Escape");
   });
 
+  it("leaves an Escape pressed in something else on the page alone", async () => {
+    render(
+      <>
+        <Popover label="Details">Panel text</Popover>
+        <input type="search" />
+      </>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    const search = screen.getByRole("searchbox");
+    search.focus();
+    const escape = createEvent.keyDown(search, { key: "Escape" });
+    fireEvent(search, escape);
+    expect(escape.defaultPrevented).toBe(false);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(search).toHaveFocus();
+  });
+
+  it("gives the focus to its button on Escape after a click on the panel's text took it away", async () => {
+    render(<Popover label="Details">Panel text</Popover>);
+    const button = screen.getByRole("button", { name: "Details" });
+    await userEvent.click(button);
+    await userEvent.click(screen.getByText("Panel text"));
+    expect(document.body).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it("stays open on an Escape that cancels text being composed", async () => {
+    render(
+      <Popover label="Details">
+        <input />
+      </Popover>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape", isComposing: true });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("closes on a click outside, but not inside", async () => {
     render(
       <>
