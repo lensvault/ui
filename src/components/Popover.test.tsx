@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import { placeBelow, Popover } from "./Popover.js";
+import { describe, expect, it, vi } from "vitest";
+import { placePanel, Popover } from "./Popover.js";
 
 describe("Popover", () => {
   it("opens and closes from its button", async () => {
@@ -20,6 +20,39 @@ describe("Popover", () => {
     await userEvent.click(screen.getByRole("button", { name: "Details" }));
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("is named by its button", async () => {
+    render(<Popover label="Details">Panel text</Popover>);
+    await userEvent.click(screen.getByRole("button", { name: "Details" }));
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("Details");
+  });
+
+  it("keeps Escape to itself while open, so a dialog around it stays, and gives the focus back", async () => {
+    const outside = vi.fn();
+    render(
+      // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- stands in for a dialog that listens for Escape
+      <div
+        onKeyDown={(event) => {
+          outside(event.key);
+        }}
+      >
+        <Popover label="Details">
+          <a href="/more">More</a>
+        </Popover>
+      </div>,
+    );
+    const button = screen.getByRole("button", { name: "Details" });
+    await userEvent.click(button);
+    screen.getByRole("link", { name: "More" }).focus();
+    const escape = createEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    fireEvent(document.activeElement ?? document.body, escape);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(outside).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(outside).toHaveBeenCalledExactlyOnceWith("Escape");
   });
 
   it("closes on a click outside, but not inside", async () => {
@@ -48,24 +81,37 @@ describe("Popover", () => {
   });
 });
 
-describe("placeBelow", () => {
-  it("puts the panel just under its button", () => {
-    expect(placeBelow({ bottom: 100, left: 40 }, 1200)).toEqual({
-      top: 106,
-      left: 40,
-      maxWidth: 380,
+describe("placePanel", () => {
+  const phone = { widthPx: 390, heightPx: 780 };
+
+  it("puts the panel just under its button while it fits there", () => {
+    expect(
+      placePanel({ top: 80, bottom: 100, left: 40 }, 200, { widthPx: 1200, heightPx: 800 }),
+    ).toEqual({ topPx: 106, leftPx: 40, maxHeightPx: 678 });
+  });
+
+  it("puts it just above when only that has room", () => {
+    expect(placePanel({ top: 700, bottom: 720, left: 40 }, 200, phone)).toMatchObject({
+      topPx: 700 - 6 - 200,
+      maxHeightPx: 678,
     });
   });
 
-  it("keeps the panel inside the window's right edge", () => {
-    expect(placeBelow({ bottom: 100, left: 1000 }, 1200).left).toBe(1200 - 16 - 380);
+  it("keeps a panel too tall for either side in the window, on the roomier one", () => {
+    expect(placePanel({ top: 500, bottom: 520, left: 40 }, 2000, phone)).toMatchObject({
+      topPx: 16,
+      maxHeightPx: 478,
+    });
+    expect(placePanel({ top: 200, bottom: 220, left: 40 }, 2000, phone)).toMatchObject({
+      topPx: 226,
+      maxHeightPx: 780 - 16 - 226,
+    });
   });
 
-  it("narrows the panel on a phone and keeps the left margin", () => {
-    expect(placeBelow({ bottom: 100, left: 4 }, 360)).toEqual({
-      top: 106,
-      left: 16,
-      maxWidth: 328,
-    });
+  it("keeps the panel inside the window's right edge, and its left margin on a phone", () => {
+    const leftAt = (left: number, widthPx: number) =>
+      placePanel({ top: 80, bottom: 100, left }, 200, { widthPx, heightPx: 800 }).leftPx;
+    expect(leftAt(1000, 1200)).toBe(1200 - 16 - 380);
+    expect(leftAt(4, 360)).toBe(16);
   });
 });

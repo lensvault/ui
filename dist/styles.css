@@ -762,6 +762,7 @@
   position: fixed;
   z-index: 50;
   box-sizing: border-box;
+  overflow-y: auto;
   width: max-content;
   padding: var(--lv-gap-s) var(--lv-gap-m);
   border: 1px solid var(--lv-line);

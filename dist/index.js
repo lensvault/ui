@@ -93,13 +93,13 @@ var Tooltip_module_default = {
 };
 // src/components/Tooltip.tsx
 var windowMarginPx$1 = 16;
-var gapPx = 6;
+var gapPx$1 = 6;
 function placeTip(anchor, tip, view) {
 	const centredLeftPx = anchor.left + anchor.width / 2 - tip.widthPx / 2;
 	const leftPx = Math.max(windowMarginPx$1, Math.min(centredLeftPx, view.widthPx - windowMarginPx$1 - tip.widthPx));
-	const belowPx = anchor.bottom + gapPx;
+	const belowPx = anchor.bottom + gapPx$1;
 	const fitsBelow = belowPx + tip.heightPx <= view.heightPx - windowMarginPx$1;
-	const abovePx = Math.max(windowMarginPx$1, anchor.top - gapPx - tip.heightPx);
+	const abovePx = Math.max(windowMarginPx$1, anchor.top - gapPx$1 - tip.heightPx);
 	return {
 		topPx: fitsBelow ? belowPx : abovePx,
 		leftPx
@@ -1368,63 +1368,94 @@ var Popover_module_default = {
 // src/components/Popover.tsx
 var windowMarginPx = 16;
 var maxWidthPx = 380;
-var gapBelowPx = 6;
-function placeBelow(anchor, windowWidthPx) {
-	const widthPx = Math.min(maxWidthPx, windowWidthPx - 32);
+var gapPx = 6;
+var panelWidthPx = (windowWidthPx) => Math.min(maxWidthPx, windowWidthPx - 32);
+function placePanel(button, panelHeightPx, view) {
+	const belowPx = view.heightPx - windowMarginPx - (button.bottom + gapPx);
+	const abovePx = button.top - gapPx - windowMarginPx;
+	const goesBelow = panelHeightPx <= belowPx || belowPx >= abovePx;
+	const maxHeightPx = Math.max(goesBelow ? belowPx : abovePx, 0);
 	return {
-		top: anchor.bottom + gapBelowPx,
-		left: Math.max(windowMarginPx, Math.min(anchor.left, windowWidthPx - windowMarginPx - widthPx)),
-		maxWidth: widthPx
+		topPx: goesBelow ? button.bottom + gapPx : button.top - gapPx - Math.min(panelHeightPx, maxHeightPx),
+		leftPx: Math.max(windowMarginPx, Math.min(button.left, view.widthPx - windowMarginPx - panelWidthPx(view.widthPx))),
+		maxHeightPx
 	};
 }
+function Panel({ id, buttonRef, children }) {
+	const panelRef = useRef(null);
+	useLayoutEffect(() => {
+		const place = () => {
+			const panel = panelRef.current;
+			const button = buttonRef.current;
+			if (!panel || !button) return;
+			panel.style.maxWidth = `${String(panelWidthPx(window.innerWidth))}px`;
+			const borderPx = panel.offsetHeight - panel.clientHeight;
+			const { topPx, leftPx, maxHeightPx } = placePanel(button.getBoundingClientRect(), panel.scrollHeight + borderPx, {
+				widthPx: window.innerWidth,
+				heightPx: window.innerHeight
+			});
+			panel.style.top = `${String(topPx)}px`;
+			panel.style.left = `${String(leftPx)}px`;
+			panel.style.maxHeight = `${String(maxHeightPx)}px`;
+		};
+		place();
+		window.addEventListener("resize", place);
+		window.addEventListener("scroll", place, true);
+		return () => {
+			window.removeEventListener("resize", place);
+			window.removeEventListener("scroll", place, true);
+		};
+	}, [buttonRef]);
+	return /* @__PURE__ */ jsx("div", {
+		ref: panelRef,
+		id,
+		role: "dialog",
+		"aria-labelledby": `${id}-button`,
+		className: Popover_module_default.panel,
+		children
+	});
+}
 function Popover({ label, children }) {
-	const [place, setPlace] = useState();
+	const [open, setOpen] = useState(false);
 	const wrapRef = useRef(null);
+	const buttonRef = useRef(null);
 	const id = useId();
-	const open = place !== void 0;
 	useEffect(() => {
 		if (!open) return;
-		const close = () => {
-			setPlace(void 0);
-		};
-		const replace = () => {
-			const rect = wrapRef.current?.getBoundingClientRect();
-			if (rect) setPlace(placeBelow(rect, window.innerWidth));
-		};
 		const closeIfOutside = (event) => {
-			if (!(event.target instanceof Node) || !wrapRef.current?.contains(event.target)) close();
+			if (!(event.target instanceof Node) || !wrapRef.current?.contains(event.target)) setOpen(false);
 		};
 		const closeOnEscape = (event) => {
-			if (event.key === "Escape") close();
+			if (event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopPropagation();
+			if (wrapRef.current?.contains(document.activeElement)) buttonRef.current?.focus();
+			setOpen(false);
 		};
-		window.addEventListener("resize", replace);
-		window.addEventListener("scroll", replace, true);
 		document.addEventListener("pointerdown", closeIfOutside);
-		document.addEventListener("keydown", closeOnEscape);
+		document.addEventListener("keydown", closeOnEscape, true);
 		return () => {
-			window.removeEventListener("resize", replace);
-			window.removeEventListener("scroll", replace, true);
 			document.removeEventListener("pointerdown", closeIfOutside);
-			document.removeEventListener("keydown", closeOnEscape);
+			document.removeEventListener("keydown", closeOnEscape, true);
 		};
 	}, [open]);
 	return /* @__PURE__ */ jsxs("span", {
 		ref: wrapRef,
 		className: cx(text_module_default.text, Popover_module_default.wrap),
 		children: [/* @__PURE__ */ jsx("button", {
+			ref: buttonRef,
+			id: `${id}-button`,
 			type: "button",
 			className: cx(linkClassName, Popover_module_default.button),
 			"aria-expanded": open,
 			"aria-controls": open ? id : void 0,
-			onClick: (event) => {
-				setPlace(open ? void 0 : placeBelow(event.currentTarget.getBoundingClientRect(), window.innerWidth));
+			onClick: () => {
+				setOpen(!open);
 			},
 			children: label
-		}), open && /* @__PURE__ */ jsx("div", {
+		}), open && /* @__PURE__ */ jsx(Panel, {
 			id,
-			role: "dialog",
-			className: Popover_module_default.panel,
-			style: place,
+			buttonRef,
 			children
 		})]
 	});
