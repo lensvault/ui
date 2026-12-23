@@ -9,22 +9,26 @@ interface Listed extends PictureFile {
   readonly size: number;
 }
 
-const widthDescriptor = /^(?:\d+h\s+)?(\d+)w(?:\s+\d+h)?$/;
-const densityDescriptor = /^(\d*\.?\d+(?:[eE][+-]?\d+)?)x$/;
+const largestInteger = 2 ** 31 - 1;
+const widthDescriptor = /^(?!.*h.*h)(?:\d+h\s+)?(\d+)w(?:\s+\d+h)?$/s;
+const densityDescriptor = /^(-?\d*\.?\d+(?:[eE][+-]?\d+)?)x$/;
 
 function listedFile(url: string, descriptors: string): Listed | undefined {
   const width = widthDescriptor.exec(descriptors)?.[1];
   if (width !== undefined) {
+    const lengths = (descriptors.match(/\d+/g) ?? []).map(Number);
+    if (lengths.some((length) => length === 0 || length > largestInteger)) return undefined;
     return { url, srcSet: `${url} ${width}w`, widthPx: Number(width), size: Number(width) };
   }
   const density = densityDescriptor.exec(descriptors || "1x")?.[1];
-  if (density === undefined) return undefined;
-  return { url, srcSet: `${url} ${density}x`, size: Number(density) };
+  const size = Number(density);
+  if (density === undefined || size < 0 || !Number.isFinite(size)) return undefined;
+  return { url, srcSet: `${url} ${density}x`, size };
 }
 
 // As a browser does, an entry whose descriptors aren't valid is passed over.
 function listed(srcSet: string): Listed[] {
-  const entries = srcSet.matchAll(/[\s,]*(\S*[^\s,])([^,]*)/g);
+  const entries = srcSet.matchAll(/[\s,]*(\S*[^\s,])((?:\([^)]*\)?|[^,(])*)/g);
   return [...entries]
     .map(([, url = "", descriptors = ""]) => listedFile(url, descriptors.trim()))
     .filter((file) => file !== undefined);

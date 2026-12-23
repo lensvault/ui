@@ -647,26 +647,31 @@ var Gallery_module_default = {
 	close: "lv-Gallery-close"
 };
 // src/components/picture-files.ts
-var widthDescriptor = /^(?:\d+h\s+)?(\d+)w(?:\s+\d+h)?$/;
-var densityDescriptor = /^(\d*\.?\d+(?:[eE][+-]?\d+)?)x$/;
+var largestInteger = 2 ** 31 - 1;
+var widthDescriptor = /^(?!.*h.*h)(?:\d+h\s+)?(\d+)w(?:\s+\d+h)?$/s;
+var densityDescriptor = /^(-?\d*\.?\d+(?:[eE][+-]?\d+)?)x$/;
 function listedFile(url, descriptors) {
 	const width = widthDescriptor.exec(descriptors)?.[1];
-	if (width !== void 0) return {
-		url,
-		srcSet: `${url} ${width}w`,
-		widthPx: Number(width),
-		size: Number(width)
-	};
+	if (width !== void 0) {
+		if ((descriptors.match(/\d+/g) ?? []).map(Number).some((length) => length === 0 || length > largestInteger)) return void 0;
+		return {
+			url,
+			srcSet: `${url} ${width}w`,
+			widthPx: Number(width),
+			size: Number(width)
+		};
+	}
 	const density = densityDescriptor.exec(descriptors || "1x")?.[1];
-	if (density === void 0) return void 0;
+	const size = Number(density);
+	if (density === void 0 || size < 0 || !Number.isFinite(size)) return void 0;
 	return {
 		url,
 		srcSet: `${url} ${density}x`,
-		size: Number(density)
+		size
 	};
 }
 function listed(srcSet) {
-	return [...srcSet.matchAll(/[\s,]*(\S*[^\s,])([^,]*)/g)].map(([, url = "", descriptors = ""]) => listedFile(url, descriptors.trim())).filter((file) => file !== void 0);
+	return [...srcSet.matchAll(/[\s,]*(\S*[^\s,])((?:\([^)]*\)?|[^,(])*)/g)].map(([, url = "", descriptors = ""]) => listedFile(url, descriptors.trim())).filter((file) => file !== void 0);
 }
 function pictureFiles({ src, srcSet }) {
 	const files = listed(srcSet ?? "");

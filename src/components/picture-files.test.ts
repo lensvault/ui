@@ -36,11 +36,32 @@ describe("pictureFiles", () => {
     ]);
   });
 
-  it.each(["2X", "foo", "-2x", "1.5w", "640w 2x", "2x 480h", "480h", "640 w"])(
-    "passes over an entry with the invalid descriptor %s, as a browser does",
+  it.each([
+    "2X",
+    "foo",
+    "-2x",
+    "1.5w",
+    "640w 2x",
+    "2x 480h",
+    "480h",
+    "640 w",
+    "0w",
+    "640w 0h",
+    "480h 640w 480h",
+    "2147483648w",
+    "640w 2147483648h",
+    "1e400x",
+    "2x(a, b)",
+    "(a, b) 2x",
+  ])("passes over an entry with the invalid descriptor %s, as a browser does", (descriptor) => {
+    expect(urls(`/bad.jpg ${descriptor}, /a.jpg 640w`)).toEqual([["/a.jpg", 640]]);
+    expect(urls(`/bad.jpg ${descriptor}`)).toEqual([["/src.jpg", undefined]]);
+  });
+
+  it.each(["2147483647w", "640w 2147483647h", "1e39x", "0x", "-0x"])(
+    "keeps an entry with the unlikely descriptor %s, as a browser does",
     (descriptor) => {
-      expect(urls(`/bad.jpg ${descriptor}, /a.jpg 640w`)).toEqual([["/a.jpg", 640]]);
-      expect(urls(`/bad.jpg ${descriptor}`)).toEqual([["/src.jpg", undefined]]);
+      expect(urls(`/odd.jpg ${descriptor}`).map(([url]) => url)).toContain("/odd.jpg");
     },
   );
 
