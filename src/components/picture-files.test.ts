@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { pictureFiles } from "./picture-files.js";
+
+const urls = (srcSet: string) =>
+  pictureFiles({ src: "/src.jpg", srcSet }).map(({ url, widthPx }) => [url, widthPx]);
+
+describe("pictureFiles", () => {
+  it("lists files by width, the largest last, whatever order they came in", () => {
+    expect(urls("/b.jpg 1600w, /a.jpg 640w,/c.jpg 1024w")).toEqual([
+      ["/a.jpg", 640],
+      ["/c.jpg", 1024],
+      ["/b.jpg", 1600],
+    ]);
+  });
+
+  it("lists files by pixel density, whose widths it can't know", () => {
+    expect(urls("/dense.jpg 2x, /plain.jpg")).toEqual([
+      ["/plain.jpg", undefined],
+      ["/dense.jpg", undefined],
+    ]);
+  });
+
+  it("keeps commas inside an address", () => {
+    expect(urls("/w_800,h_600/a.jpg 800w, /w_400,h_300/a.jpg 400w")).toEqual([
+      ["/w_400,h_300/a.jpg", 400],
+      ["/w_800,h_600/a.jpg", 800],
+    ]);
+  });
+
+  it("keeps each file's own entry, which decides the size it shows at", () => {
+    expect(pictureFiles({ src: "/a.jpg", srcSet: "/a.jpg 640w" })[0]?.srcSet).toBe("/a.jpg 640w");
+  });
+
+  it("is the one file of a picture without a srcSet", () => {
+    expect(pictureFiles({ src: "/only.jpg" })).toEqual([{ url: "/only.jpg" }]);
+    expect(pictureFiles({ src: "/only.jpg", srcSet: "" })).toEqual([{ url: "/only.jpg" }]);
+  });
+});

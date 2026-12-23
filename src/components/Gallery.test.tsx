@@ -157,18 +157,6 @@ describe("Gallery", () => {
     expect(within(enlarge()).queryByRole("status")).toBeNull();
   });
 
-  it("opens the picture enlarged, with its srcset at the window's width", async () => {
-    render(<Gallery pictures={pictures} label="Lens photos" />);
-    await userEvent.click(arrow("Next picture"));
-    await userEvent.click(enlarge());
-    expect(showModal).toHaveBeenCalledOnce();
-    const view = screen.getByRole("dialog", { name: "Side" });
-    const big = within(view).getByRole("img");
-    expect(big).toHaveAttribute("srcset", pictures[1]?.srcSet);
-    expect(big).toHaveAttribute("sizes", "100vw");
-    expect(big).toHaveAttribute("loading", "lazy");
-  });
-
   it("closes with ×, with a click outside the picture, and with Escape", async () => {
     render(<Gallery pictures={pictures} label="Lens photos" />);
 
@@ -354,6 +342,186 @@ describe("Gallery", () => {
   it("renders nothing for no pictures", () => {
     const { container } = render(<Gallery pictures={[]} label="Lens photos" />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("Gallery loading the largest file", () => {
+  const side: GalleryPicture = {
+    src: "/side-640.jpg",
+    srcSet: "/side-640.jpg 640w, /side-1600.jpg 1600w",
+    alt: "Side",
+  };
+  const top: GalleryPicture = {
+    src: "/top-640.jpg",
+    srcSet: "/top-640.jpg 640w, /top-1024.jpg 1024w",
+    alt: "Top",
+  };
+  let decodes: { url: string; finish: () => void; fail: () => void }[] = [];
+  const asked = () => decodes.map(({ url }) => url);
+
+  beforeEach(() => {
+    stubDialog();
+    vi.useFakeTimers();
+    decodes = [];
+    HTMLImageElement.prototype.decode = function decode(this: HTMLImageElement) {
+      const url = this.getAttribute("src") ?? "";
+      return new Promise<void>((resolve, reject) => {
+        decodes.push({
+          url,
+          finish: resolve,
+          fail: () => {
+            reject(new Error("Not a picture"));
+          },
+        });
+      });
+    };
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(640);
+    vi.spyOn(HTMLImageElement.prototype, "currentSrc", "get").mockImplementation(
+      function currentSrc(this: HTMLImageElement) {
+        return new URL(this.getAttribute("src") ?? "", this.baseURI).href;
+      },
+    );
+  });
+  afterEach(() => {
+    unstubDialog();
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    Reflect.deleteProperty(HTMLImageElement.prototype, "decode");
+  });
+
+  const big = () => within(dialog()).getByRole("img", { hidden: true });
+  const larger = () =>
+    within(dialog()).queryByRole("status", { name: "Loading a larger picture", hidden: true });
+  const loading = () =>
+    within(dialog()).queryByRole("status", { name: "Loading picture", hidden: true });
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const settle = async (at: number, how: "finish" | "fail") => {
+    decodes[at]?.[how]();
+    await wait(0);
+  };
+  const openLoaded = () => {
+    render(<Gallery pictures={[side, top]} label="Photos" />);
+    fireEvent.load(galleryPicture());
+    fireEvent.click(enlarge());
+  };
+
+  it("asks for the largest file only once the picture is enlarged", () => {
+    render(<Gallery pictures={[side, top]} label="Photos" />);
+    fireEvent.load(galleryPicture());
+    expect(asked()).toEqual([]);
+    fireEvent.click(enlarge());
+    expect(asked()).toEqual(["/side-1600.jpg"]);
+  });
+
+  it("shows the loaded file at the same size with a quiet spinner, until the largest is ready", async () => {
+    openLoaded();
+    expect(big()).toHaveAttribute("srcset", "/side-640.jpg 640w");
+    expect(big()).toHaveAttribute("sizes", "100vw");
+    expect(loading()).toBeNull();
+    await wait(300);
+    expect(larger()).toBeInTheDocument();
+    const shown = big();
+    await settle(0, "finish");
+    expect(big()).toBe(shown);
+    expect(big()).toHaveAttribute("srcset", "/side-1600.jpg 1600w");
+    expect(big()).toHaveAttribute("sizes", "100vw");
+    expect(larger()).toBeNull();
+  });
+
+  it("never shows the spinner for a file that is there at once, nor asks for it again", async () => {
+    openLoaded();
+    await wait(50);
+    await settle(0, "finish");
+    expect(larger()).toBeNull();
+    await wait(1000);
+    expect(larger()).toBeNull();
+    fireEvent(dialog(), new Event("close"));
+    fireEvent.click(enlarge());
+    expect(big()).toHaveAttribute("srcset", "/side-1600.jpg 1600w");
+    expect(asked()).toHaveLength(1);
+  });
+
+  it("keeps the loaded file, without a spinner, when the largest fails, and tries again next time", async () => {
+    openLoaded();
+    await wait(300);
+    await settle(0, "fail");
+    expect(big()).toHaveAttribute("srcset", "/side-640.jpg 640w");
+    expect(larger()).toBeNull();
+    await wait(1000);
+    expect(larger()).toBeNull();
+    fireEvent(dialog(), new Event("close"));
+    fireEvent.click(enlarge());
+    expect(asked()).toEqual(["/side-1600.jpg", "/side-1600.jpg"]);
+  });
+
+  it("moves to the next picture mid-load without mixing the two up", async () => {
+    openLoaded();
+    await wait(300);
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Next picture" }));
+    expect(larger()).toBeNull();
+    expect(loading()).toBeInTheDocument();
+    expect(big()).not.toHaveAttribute("src");
+    fireEvent.load(galleryPicture());
+    expect(big()).toHaveAttribute("srcset", "/top-640.jpg 640w");
+    expect(loading()).toBeNull();
+    await settle(0, "finish");
+    expect(big()).toHaveAttribute("srcset", "/top-640.jpg 640w");
+    await wait(300);
+    expect(larger()).toBeInTheDocument();
+    await settle(1, "finish");
+    expect(big()).toHaveAttribute("srcset", "/top-1024.jpg 1024w");
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Previous picture" }));
+    expect(big()).toHaveAttribute("srcset", "/side-1600.jpg 1600w");
+  });
+
+  it("stops both spinners when no file of the picture loads", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(0);
+    render(<Gallery pictures={[side]} label="Photos" />);
+    fireEvent.error(galleryPicture());
+    fireEvent.click(enlarge());
+    expect(loading()).toBeInTheDocument();
+    await wait(300);
+    await settle(0, "fail");
+    expect(loading()).toBeNull();
+    expect(larger()).toBeNull();
+    expect(big()).toHaveAttribute("src", "/side-640.jpg");
+  });
+
+  it("loads nothing more for a picture with one file, or one whose largest is in the frame", () => {
+    render(<Gallery pictures={[{ src: "/only.jpg", alt: "Only" }]} label="Photos" />);
+    fireEvent.load(galleryPicture());
+    fireEvent.click(enlarge());
+    expect(big()).toHaveAttribute("src", "/only.jpg");
+    expect(big()).not.toHaveAttribute("srcset");
+    expect(asked()).toEqual([]);
+  });
+
+  it("zooms to the largest file's own width, or the window's if that is wider, before it has loaded", async () => {
+    openLoaded();
+    fireEvent.click(big());
+    expect(big().getAttribute("style")).toBe("width: max(100vw, 1600px);");
+    await wait(300);
+    await settle(0, "finish");
+    expect(big().getAttribute("style")).toBe("width: max(100vw, 1600px);");
+    fireEvent.click(big());
+    expect(big()).not.toHaveAttribute("style", expect.stringContaining("width"));
+  });
+
+  it("counts the screen's own pixels, so a sharp screen isn't zoomed past what the file holds", () => {
+    vi.stubGlobal("devicePixelRatio", 2);
+    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(700);
+    try {
+      openLoaded();
+      fireEvent.click(big());
+      expect(big().getAttribute("style")).toBe("width: max(100vw, 800px);");
+      fireEvent.click(big());
+      fireEvent.click(within(dialog()).getByRole("button", { name: "Next picture" }));
+      fireEvent.load(galleryPicture());
+      fireEvent.click(big());
+      expect(big().parentElement).toHaveAttribute("data-full", "false");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

@@ -9,10 +9,10 @@ It holds the theme tokens and the shared controls (Button, Card, Field, Table an
 1. Install it at a tag:
 
    ```sh
-   pnpm add github:lensvault/ui#v0.11.0
+   pnpm add github:lensvault/ui#v0.12.0
    ```
 
-   (`npm install github:lensvault/ui#v0.11.0` works the same way.)
+   (`npm install github:lensvault/ui#v0.12.0` works the same way.)
 
 2. Define the site's theme. A missing token is a type error:
 
@@ -204,7 +204,7 @@ import { Gallery } from "@lensvault/ui";
 - A disabled arrow (‹ on the first picture, › on the last) is dimmed, not hidden, so the two buttons stay where they were.
 - `aspectRatio` is the frame's shape (default `4 / 3`); each picture fits inside it. Captions are any React node, and the caption area keeps room for the longest, so the gallery never changes height. Give each picture a different `src`: it is the picture's key, so a new list keeps showing the same picture while it's still there, and the first otherwise.
 - The first picture is in the server's HTML and loads straight away, so it can be the page's largest paint. Nothing touches a browser API until someone uses the gallery.
-- Clicking the picture opens it enlarged in a `<dialog>`, using its `srcSet` with `sizes="100vw"` (loaded only when opened). The picture fills the window, and ‹ and › are round buttons together at the bottom right, over the picture, in a wide window and on a phone alike; in a window no wider than 3:2, such as a phone's, it takes the full width, so it is never smaller than in the frame. ← and → step, and Escape, × or a click outside closes it. A picture bigger than the window can be shown at 100%: a mouse looks round it by position, a finger drags it.
+- Clicking the picture opens it enlarged in a `<dialog>`, with the largest file in its `srcSet`, loaded only then. Until that is ready the file from the frame shows in its place, at the same size, with a small spinner in the bottom left corner if it takes more than a moment; it stays if the largest fails to load. The picture fills the window, and ‹ and › are round buttons together at the bottom right, over the picture, in a wide window and on a phone alike; in a window no wider than 3:2, such as a phone's, it takes the full width, so it is never smaller than in the frame. ← and → step, and Escape, × or a click outside closes it. A picture bigger than it shows can be zoomed to 100%. With widths in its `srcSet` that is one pixel of its largest file to one of the screen's, or the window's width if that is wider: a mouse looks round it by position, a finger drags it.
 - Opening and closing animate with the Web Animations API, except for visitors who ask for reduced motion. A browser that can't animate still opens and closes the view.
 
 ## How it ships

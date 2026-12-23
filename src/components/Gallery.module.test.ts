@@ -29,4 +29,14 @@ describe("Gallery.module.css", () => {
     expect(/\.next \{([^}]*)\}/.exec(css)?.[1]).toMatch(/right: var\(--lv-gap-m\);/);
     expect(/\.prev \{([^}]*)\}/.exec(css)?.[1]).toMatch(/right: calc\(.*var\(--arrow-size\)\);/);
   });
+
+  it("keeps the spinner for a larger picture small, in a corner, out of the pointer's way, and still for reduced motion", () => {
+    const corner = /\n\.loadingLarger \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    for (const rule of ["position: absolute;", "bottom: ", "left: ", "pointer-events: none;"]) {
+      expect(corner).toContain(rule);
+    }
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.loadingLarger > \* \{\s*animation: breathe /,
+    );
+  });
 });
