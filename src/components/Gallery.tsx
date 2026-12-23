@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { cx } from "./cx.js";
 import s from "./Gallery.module.css";
@@ -152,6 +152,17 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   const loadedFile = files.find(({ url }) => url === settledFile?.url) ?? settledFile;
   const isLargest = largest !== undefined && loadedFile?.url === largest.url;
   const large = useLargeFile(largest?.url, opened && !isLargest);
+  useEffect(() => {
+    if (!atFull) return;
+    const { innerWidth } = window;
+    const fitAtNewWidth = () => {
+      if (window.innerWidth !== innerWidth) setFull(undefined);
+    };
+    window.addEventListener("resize", fitAtNewWidth);
+    return () => {
+      window.removeEventListener("resize", fitAtNewWidth);
+    };
+  }, [atFull]);
   if (opened && !picture) setOpened(false);
   if (atFull && full.src !== picture?.src) setFull(undefined);
   if (!picture) return null;

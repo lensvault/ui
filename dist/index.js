@@ -835,6 +835,17 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 	const loadedFile = files.find(({ url }) => url === settledFile?.url) ?? settledFile;
 	const isLargest = largest !== void 0 && loadedFile?.url === largest.url;
 	const large = useLargeFile(largest?.url, opened && !isLargest);
+	useEffect(() => {
+		if (!atFull) return;
+		const { innerWidth } = window;
+		const fitAtNewWidth = () => {
+			if (window.innerWidth !== innerWidth) setFull(void 0);
+		};
+		window.addEventListener("resize", fitAtNewWidth);
+		return () => {
+			window.removeEventListener("resize", fitAtNewWidth);
+		};
+	}, [atFull]);
 	if (opened && !picture) setOpened(false);
 	if (atFull && full.src !== picture?.src) setFull(void 0);
 	if (!picture) return null;

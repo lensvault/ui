@@ -689,6 +689,34 @@ describe("Gallery loading the largest file", () => {
     expect(big().getAttribute("style")).toBe("width: 1500px;");
   });
 
+  it("fits a zoomed picture again when the window's width changes, not its height alone", () => {
+    const resizeTo = (size: { innerWidth?: number; innerHeight?: number }) => {
+      for (const [name, px] of Object.entries(size)) vi.stubGlobal(name, px);
+      fireEvent(window, new Event("resize"));
+    };
+    const resizeListeners = (calls: readonly (readonly unknown[])[]) =>
+      calls.filter(([type]) => type === "resize").map(([, listener]) => listener);
+    const added = vi.spyOn(window, "addEventListener");
+    const removed = vi.spyOn(window, "removeEventListener");
+    try {
+      openLoaded();
+      const area = big().parentElement;
+      fireEvent.click(big());
+      resizeTo({ innerHeight: 500 });
+      expect(area).toHaveAttribute("data-full", "true");
+      resizeTo({ innerWidth: 1900 });
+      expect(area).toHaveAttribute("data-full", "false");
+      expect(big()).not.toHaveAttribute("style", expect.stringContaining("width"));
+      fireEvent.click(big());
+      expect(area).toHaveAttribute("data-full", "true");
+      fireEvent.click(big());
+      expect(resizeListeners(added.mock.calls)).toHaveLength(2);
+      expect(resizeListeners(removed.mock.calls)).toEqual(resizeListeners(added.mock.calls));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("fades the corner spinner with the buttons on closing, even one that starts as it closes", async () => {
     const animate = vi.fn(() => {
       throw new Error("Can't animate this");
