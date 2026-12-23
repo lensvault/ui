@@ -33,6 +33,12 @@ export interface TableProps<T> {
   onExpandedChange?: ((keys: ReadonlySet<string>) => void) | undefined;
 }
 
+interface ToggleRequest {
+  key: string;
+  open: boolean;
+  announcement: string;
+}
+
 interface Row<T> {
   item: T;
   key: string;
@@ -170,6 +176,7 @@ export function Table<T>({
   const [ownExpanded, setOwnExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const expanded = expandedKeys ?? ownExpanded;
   const [chosenKey, setChosenKey] = useState<string>();
+  const [request, setRequest] = useState<ToggleRequest>();
   const [announcement, setAnnouncement] = useState("");
   const bodyRef = useRef<HTMLTableSectionElement>(null);
   const focusedKeyRef = useRef<string>(undefined);
@@ -208,6 +215,13 @@ export function Table<T>({
       });
     });
   });
+  // The site can refuse the visitor's change, so it is announced only if this render has made it.
+  if (request) {
+    setRequest(undefined);
+    if (rows.some((row) => row.key === request.key && row.open === request.open)) {
+      setAnnouncement(request.announcement);
+    }
+  }
   const expandable = rows.some((row) => row.children.length > 0);
   const caretColumn = expandable && expandFrom === "start";
   const tree = expandable && hydrated;
@@ -270,13 +284,16 @@ export function Table<T>({
     if (open) next.add(row.key);
     else next.delete(row.key);
     const rowElement = bodyRef.current?.rows[index];
-    const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
-    if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
-    if (expandedKeys === undefined) setOwnExpanded(next);
+    if (expandedKeys === undefined) {
+      // Moving the focus before the row closes, not in the effect, decides where the page scrolls.
+      const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
+      if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
+      setOwnExpanded(next);
+    }
     onExpandedChange?.(next);
-    setAnnouncement(
-      `${rowName(rowElement)}: ${countRows(row.children.length)} ${open ? "shown" : "hidden"}`,
-    );
+    const name = rowName(rowElement);
+    const change = `${countRows(row.children.length)} ${open ? "shown" : "hidden"}`;
+    setRequest({ key: row.key, open, announcement: `${name}: ${change}` });
   };
 
   const keyAction = (key: string, row: Row<T>, index: number) => {

@@ -690,6 +690,43 @@ describe("Table whose site keeps the open rows", () => {
     expect(onExpandedChange).toHaveBeenLastCalledWith(new Set(["elsewhere"]));
   });
 
+  it("announces the visitor's change once the site makes it, and none the site makes itself", async () => {
+    const user = userEvent.setup();
+    function Site() {
+      const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set());
+      return (
+        <>
+          {table({ expandedKeys, onExpandedChange: setExpandedKeys })}
+          <button
+            type="button"
+            onClick={() => {
+              setExpandedKeys(new Set());
+            }}
+          >
+            Close all
+          </button>
+        </>
+      );
+    }
+    render(<Site />);
+    press("ArrowRight");
+    expect(screen.getByRole("status")).toHaveTextContent("Camera House: 2 rows shown");
+    await user.click(screen.getByRole("button", { name: "Close all" }));
+    expect(bodyRows()).toHaveLength(2);
+    expect(screen.getByRole("status")).toHaveTextContent("Camera House: 2 rows shown");
+  });
+
+  it("says nothing and leaves the focus when the site refuses a change, even if it makes it later", () => {
+    const { container, rerender } = render(table({ expandedKeys: new Set([parentKey]) }));
+    focusRow(1);
+    fireEvent.click(container.querySelector(`.${s.caret ?? ""}`) ?? document.body);
+    expect(bodyRows()[1]).toHaveFocus();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    rerender(table({ expandedKeys: new Set() }));
+    expect(bodyRows()[0]).toHaveFocus();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
   it("keeps a row open as it moves, goes and comes back", () => {
     const expandedKeys = new Set([parentKey]);
     const { rerender } = render(table({ expandedKeys }));

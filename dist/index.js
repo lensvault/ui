@@ -1640,6 +1640,7 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 	const [ownExpanded, setOwnExpanded] = useState(() => /* @__PURE__ */ new Set());
 	const expanded = expandedKeys ?? ownExpanded;
 	const [chosenKey, setChosenKey] = useState();
+	const [request, setRequest] = useState();
 	const [announcement, setAnnouncement] = useState("");
 	const bodyRef = useRef(null);
 	const focusedKeyRef = useRef(void 0);
@@ -1677,6 +1678,10 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 			});
 		});
 	});
+	if (request) {
+		setRequest(void 0);
+		if (rows.some((row) => row.key === request.key && row.open === request.open)) setAnnouncement(request.announcement);
+	}
 	const expandable = rows.some((row) => row.children.length > 0);
 	const caretColumn = expandable && expandFrom === "start";
 	const tree = expandable && hydrated;
@@ -1737,11 +1742,19 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 		if (open) next.add(row.key);
 		else next.delete(row.key);
 		const rowElement = bodyRef.current?.rows[index];
-		const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
-		if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
-		if (expandedKeys === void 0) setOwnExpanded(next);
+		if (expandedKeys === void 0) {
+			const focusedKey = rowElement?.ownerDocument.activeElement?.closest("tr")?.dataset.rowKey;
+			if (!open && row.children.some((child) => rowKey(child) === focusedKey)) focusRow(index);
+			setOwnExpanded(next);
+		}
 		onExpandedChange?.(next);
-		setAnnouncement(`${rowName(rowElement)}: ${countRows(row.children.length)} ${open ? "shown" : "hidden"}`);
+		const name = rowName(rowElement);
+		const change = `${countRows(row.children.length)} ${open ? "shown" : "hidden"}`;
+		setRequest({
+			key: row.key,
+			open,
+			announcement: `${name}: ${change}`
+		});
 	};
 	const keyAction = (key, row, index) => {
 		const parentIndex = rows.findIndex((each) => each.key === row.parentKey);
