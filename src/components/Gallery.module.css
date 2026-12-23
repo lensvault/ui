@@ -40,6 +40,40 @@
   place-items: center;
 }
 
+.viewer img:not([src], [srcset]) {
+  visibility: hidden;
+}
+
+.loadingLarger {
+  position: absolute;
+  bottom: var(--lv-gap-m);
+  left: var(--lv-gap-m);
+  z-index: 2;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lv-raised) 75%, transparent);
+  pointer-events: none;
+}
+
+.loadingLarger:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loadingLarger > [role="status"] {
+    animation: breathe 2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.4;
+  }
+}
+
 .arrow {
   position: absolute;
 

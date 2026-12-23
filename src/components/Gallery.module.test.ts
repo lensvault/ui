@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { Spinner } from "./Spinner.js";
 
 describe("Gallery.module.css", () => {
   const css = readFileSync(join(import.meta.dirname, "Gallery.module.css"), "utf8");
@@ -28,5 +31,47 @@ describe("Gallery.module.css", () => {
     expect(arrow).toMatch(/height: var\(--arrow-size\);/);
     expect(/\.next \{([^}]*)\}/.exec(css)?.[1]).toMatch(/right: var\(--lv-gap-m\);/);
     expect(/\.prev \{([^}]*)\}/.exec(css)?.[1]).toMatch(/right: calc\(.*var\(--arrow-size\)\);/);
+  });
+
+  it("hides the enlarged picture only while it has no file, given either way", () => {
+    const hidden = /\n(\.viewer img:not[^{]*) \{\s*visibility: hidden;/.exec(css)?.[1] ?? "";
+    const viewer = document.createElement("div");
+    viewer.className = "viewer";
+    viewer.innerHTML =
+      '<img alt="none"><img alt="src" src="/a.jpg"><img alt="set" srcset="/a.jpg 2x">';
+    expect([...viewer.querySelectorAll(hidden)]).toEqual([viewer.firstElementChild]);
+  });
+
+  it("keeps the spinner for a larger picture small, in a corner, out of the pointer's way", () => {
+    const corner = /\n\.loadingLarger \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    for (const rule of ["position: absolute;", "bottom: ", "left: ", "pointer-events: none;"]) {
+      expect(corner).toContain(rule);
+    }
+  });
+
+  it("stops that spinner turning for reduced motion, whichever stylesheet comes last", () => {
+    const spinnerCss = readFileSync(join(import.meta.dirname, "Spinner.module.css"), "utf8");
+    const reduced = [
+      ...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{((?:[^{}]|\{[^{}]*\})*)\}/g),
+    ].map(([, rules]) => rules ?? "");
+    const style = document.createElement("style");
+    const corner = document.createElement("span");
+    corner.className = "loadingLarger";
+    corner.innerHTML = renderToStaticMarkup(createElement(Spinner));
+    const spinner = corner.firstElementChild ?? corner;
+    spinner.className = "spinner";
+    document.body.append(style, corner);
+    const animation = () => getComputedStyle(spinner).animation;
+    try {
+      style.textContent = spinnerCss;
+      expect(animation()).toContain("spin");
+      style.textContent = [...reduced, spinnerCss].join("\n");
+      expect(animation()).toContain("breathe");
+      style.textContent = [spinnerCss, ...reduced].join("\n");
+      expect(animation()).toContain("breathe");
+    } finally {
+      style.remove();
+      corner.remove();
+    }
   });
 });

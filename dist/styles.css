@@ -397,6 +397,40 @@
   place-items: center;
 }
 
+.lv-Gallery-viewer img:not([src], [srcset]) {
+  visibility: hidden;
+}
+
+.lv-Gallery-loadingLarger {
+  position: absolute;
+  bottom: var(--lv-gap-m);
+  left: var(--lv-gap-m);
+  z-index: 2;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--lv-raised) 75%, transparent);
+  pointer-events: none;
+}
+
+.lv-Gallery-loadingLarger:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-Gallery-loadingLarger > [role="status"] {
+    animation: lv-Gallery-breathe 2s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes lv-Gallery-breathe {
+  to {
+    opacity: 0.4;
+  }
+}
+
 .lv-Gallery-arrow {
   position: absolute;
 

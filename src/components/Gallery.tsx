@@ -2,7 +2,9 @@ import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { cx } from "./cx.js";
 import s from "./Gallery.module.css";
+import { type PictureFile, pictureFiles } from "./picture-files.js";
 import { Spinner } from "./Spinner.js";
+import { useLargeFile } from "./use-large-file.js";
 
 export interface GalleryPicture {
   readonly src: string;
@@ -21,6 +23,7 @@ export interface GalleryProps {
   readonly className?: string | undefined;
 }
 
+type Widths = Pick<HTMLImageElement, "naturalWidth" | "clientWidth">;
 type Keyframes = Keyframe[] | PropertyIndexedKeyframes;
 
 const zoomMs = 280;
@@ -60,7 +63,7 @@ function moveOnto(target: DOMRect, from: DOMRect): string {
   return `translate(${String(dx)}px, ${String(dy)}px) scale(${String(target.width / from.width)})`;
 }
 
-async function settle(animations: readonly Animation[]): Promise<void> {
+async function finish(animations: readonly Animation[]): Promise<void> {
   if (animations.length === 0) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
@@ -88,6 +91,22 @@ function commitNow(update: () => void) {
   flushSync(update);
 }
 
+// A link resolves an address as an image does, and unlike `URL` doesn't throw on a malformed one.
+function resolved(url: string): string {
+  const link = document.createElement("a");
+  link.href = url;
+  return link.href;
+}
+
+function fileIn(img: HTMLImageElement, files: readonly PictureFile[]): PictureFile | undefined {
+  return files.find(({ url }) => resolved(url) === img.currentSrc);
+}
+
+// One pixel of the file to one of the screen's: any larger shows no more of it.
+function sharpWidthPx(file: PictureFile | undefined): number | undefined {
+  return file?.widthPx === undefined ? undefined : file.widthPx / window.devicePixelRatio;
+}
+
 function lookAt(clientX: number, clientY: number, box: HTMLElement) {
   const rect = box.getBoundingClientRect();
   const share = (at: number, start: number, size: number) =>
@@ -98,9 +117,15 @@ function lookAt(clientX: number, clientY: number, box: HTMLElement) {
 
 export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: GalleryProps) {
   const [shownSrc, setShownSrc] = useState<string>();
-  const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
-  const [atFull, setAtFull] = useState(false);
-  const [canFull, setCanFull] = useState(false);
+  // A picture's file in the frame once it has settled: undefined when it failed or isn't listed.
+  const [settled, setSettled] = useState<ReadonlyMap<string, PictureFile | undefined>>(
+    () => new Map(),
+  );
+  const [opened, setOpened] = useState(false);
+  // The file whose width it zoomed to is kept, so the size stays if that file then fails.
+  const [full, setFull] = useState<{ src: string; file: PictureFile | undefined }>();
+  const atFull = full !== undefined;
+  const [fitted, setFitted] = useState<Widths>({ naturalWidth: 0, clientWidth: Infinity });
   const stageRef = useRef<HTMLDivElement>(null);
   const enlargeRef = useRef<HTMLButtonElement>(null);
   const smallRef = useRef<HTMLImageElement>(null);
@@ -117,12 +142,30 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     0,
   );
   const picture = pictures[index];
+  const files = picture ? pictureFiles(picture) : [];
+  const largest = files[files.length - 1];
+  const settledFile = picture && settled.get(picture.src);
+  const loadedFile = files.find(({ url }) => url === settledFile?.url) ?? settledFile;
+  const isLargest = largest !== undefined && loadedFile?.url === largest.url;
+  const large = useLargeFile(largest?.url, opened && !isLargest);
+  if (opened && !picture) setOpened(false);
+  if (atFull && full.src !== picture?.src) setFull(undefined);
   if (!picture) return null;
 
-  const smallKey = `small ${picture.src}`;
-  const bigKey = `big ${picture.src}`;
-  const markLoaded = (key: string) => {
-    setLoaded((keys) => (keys.has(key) ? keys : new Set(keys).add(key)));
+  // Only once open: a server has no screen to ask.
+  const sharpestFile = large === "failed" ? loadedFile : largest;
+  const fullWidthPx = opened ? sharpWidthPx(full ? full.file : sharpestFile) : undefined;
+  const fallbackFile =
+    large === "failed" && settled.has(picture.src) ? { url: picture.src } : undefined;
+  const enlargedFile: PictureFile | undefined =
+    large === "ready" ? largest : (loadedFile ?? fallbackFile);
+  const settle = (img: HTMLImageElement) => {
+    const file = img.naturalWidth > 0 ? fileIn(img, files) : undefined;
+    setSettled((all) =>
+      all.has(picture.src) && all.get(picture.src)?.url === file?.url
+        ? all
+        : new Map(all).set(picture.src, file),
+    );
   };
   const arrowAt = (at: number) => {
     if (at === 0) return "prev";
@@ -138,7 +181,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
       focused.dataset.arrow !== undefined &&
       focused.dataset.arrow === arrowAt(to);
     commitNow(() => {
-      setAtFull(false);
+      setFull(undefined);
       setShownSrc(pictures[to]?.src);
     });
     if (disablesFocused) {
@@ -147,9 +190,18 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     }
   };
 
-  const fitsSmaller = () => {
+  const fitsSmaller = ({ naturalWidth, clientWidth }: Widths) =>
+    Math.max(naturalWidth, fullWidthPx ?? 0) > clientWidth + 1;
+
+  const measureFitted = () => {
     const img = bigRef.current;
-    return img !== null && img.naturalWidth > img.clientWidth + 1;
+    if (atFull || !img) return;
+    const { naturalWidth, clientWidth } = img;
+    setFitted((last) =>
+      last.naturalWidth === naturalWidth && last.clientWidth === clientWidth
+        ? last
+        : { naturalWidth, clientWidth },
+    );
   };
 
   const zoom = (closing: boolean, fullRect?: DOMRect): Animation[] => {
@@ -175,7 +227,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
         timing,
       ),
       ...tryAnimate(dialog, { backgroundColor: ends("transparent", cover) }, timing),
-      ...[...dialog.querySelectorAll("button:not(:disabled)")].flatMap((control) =>
+      ...[...dialog.querySelectorAll("button:not(:disabled), [data-fades]")].flatMap((control) =>
         tryAnimate(control, controls, timing),
       ),
     ];
@@ -184,6 +236,9 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
   const open = () => {
     const dialog = viewerRef.current;
     if (!dialog) return;
+    commitNow(() => {
+      setOpened(true);
+    });
     showDialog(dialog);
     animationsRef.current = zoom(false);
   };
@@ -198,12 +253,13 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     try {
       const fullRect = atFull ? bigRef.current?.getBoundingClientRect() : undefined;
       commitNow(() => {
-        setAtFull(false);
+        setFull(undefined);
       });
       moves = zoom(true, fullRect);
-      await settle(moves);
+      await finish(moves);
     } finally {
       hideDialog(dialog);
+      setOpened(false);
       for (const move of moves) move.cancel();
       closingRef.current = false;
       enlargeRef.current?.focus();
@@ -242,7 +298,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     if (atFull) {
       morph(() => {
         commitNow(() => {
-          setAtFull(false);
+          setFull(undefined);
         });
       });
       return;
@@ -251,14 +307,14 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
       void close();
       return;
     }
-    if (!fitsSmaller()) return;
+    if (!fitsSmaller(img)) return;
     const rect = img.getBoundingClientRect();
     const shareX = (event.clientX - rect.left) / rect.width;
     const shareY = (event.clientY - rect.top) / rect.height;
     const { clientX, clientY } = event;
     morph(() => {
       commitNow(() => {
-        setAtFull(true);
+        setFull({ src: picture.src, file: sharpestFile });
       });
       if (pointerTypeRef.current === "mouse") {
         lookAt(clientX, clientY, box);
@@ -270,12 +326,11 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     });
   };
 
-  const spinner = (key: string) =>
-    !loaded.has(key) && (
-      <span className={s.loading}>
-        <Spinner label="Loading picture" />
-      </span>
-    );
+  const spinner = (
+    <span className={s.loading}>
+      <Spinner label="Loading picture" />
+    </span>
+  );
 
   const arrows = pictures.length > 1 && (
     <>
@@ -318,12 +373,12 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
           aria-label={`Enlarge: ${picture.alt}`}
           onClick={open}
         >
-          {spinner(smallKey)}
+          {!settled.has(picture.src) && spinner}
           <img
             key={picture.src}
             ref={(img) => {
               smallRef.current = img;
-              if (img?.complete && !loaded.has(smallKey)) markLoaded(smallKey);
+              if (img?.complete && !settled.has(picture.src)) settle(img);
             }}
             src={picture.src}
             srcSet={picture.srcSet}
@@ -332,11 +387,11 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
             height={picture.height}
             alt={picture.alt}
             draggable={false}
-            onLoad={() => {
-              markLoaded(smallKey);
+            onLoad={(event) => {
+              settle(event.currentTarget);
             }}
-            onError={() => {
-              markLoaded(smallKey);
+            onError={(event) => {
+              settle(event.currentTarget);
             }}
           />
         </button>
@@ -372,7 +427,8 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
           void close();
         }}
         onClose={() => {
-          setAtFull(false);
+          setFull(undefined);
+          setOpened(false);
         }}
         onKeyDown={(event) => {
           if (closingRef.current) return;
@@ -409,42 +465,46 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
             ref={areaRef}
             className={s.viewerPicture}
             data-full={atFull}
-            data-can-full={canFull}
+            data-can-full={fitsSmaller(fitted)}
             onClick={toggleFull}
             onPointerDown={(event) => {
               pointerTypeRef.current = event.pointerType;
             }}
             onPointerEnter={() => {
-              setCanFull(fitsSmaller());
+              measureFitted();
             }}
             onPointerMove={(event) => {
               if (atFull && event.pointerType === "mouse") {
                 lookAt(event.clientX, event.clientY, event.currentTarget);
               }
+              measureFitted();
             }}
           >
-            {spinner(bigKey)}
+            {enlargedFile === undefined && spinner}
             <img
               key={picture.src}
-              ref={(img) => {
-                bigRef.current = img;
-                if (img?.complete && !loaded.has(bigKey)) markLoaded(bigKey);
-              }}
-              src={picture.src}
-              srcSet={picture.srcSet}
-              sizes={picture.srcSet === undefined ? undefined : "100vw"}
+              ref={bigRef}
+              src={enlargedFile?.srcSet === undefined ? enlargedFile?.url : undefined}
+              srcSet={enlargedFile?.srcSet}
+              sizes={enlargedFile?.widthPx === undefined ? undefined : "100vw"}
+              style={
+                atFull && fullWidthPx !== undefined
+                  ? { width: `max(100vw, ${String(fullWidthPx)}px)` }
+                  : undefined
+              }
               alt={picture.alt}
-              loading="lazy"
+              decoding="sync"
               draggable={false}
               onLoad={() => {
-                markLoaded(bigKey);
-                setCanFull(fitsSmaller());
-              }}
-              onError={() => {
-                markLoaded(bigKey);
+                measureFitted();
               }}
             />
           </div>
+          <span className={s.loadingLarger} data-fades>
+            {enlargedFile !== undefined && large === "slow" && (
+              <Spinner label="Loading a larger picture" />
+            )}
+          </span>
           {arrows}
         </div>
       </dialog>

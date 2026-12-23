@@ -634,6 +634,8 @@ var Gallery_module_default = {
 	enlarge: "lv-Gallery-enlarge",
 	viewer: "lv-Gallery-viewer",
 	loading: "lv-Gallery-loading",
+	loadingLarger: "lv-Gallery-loadingLarger",
+	breathe: "lv-Gallery-breathe",
 	arrow: "lv-Gallery-arrow",
 	prev: "lv-Gallery-prev",
 	next: "lv-Gallery-next",
@@ -644,6 +646,45 @@ var Gallery_module_default = {
 	viewerPicture: "lv-Gallery-viewerPicture",
 	close: "lv-Gallery-close"
 };
+// src/components/picture-files.ts
+var largestInteger = 2 ** 31 - 1;
+var widthDescriptor = /^(?!.*h.*h)(?:\d+h\s+)?(\d+)w(?:\s+\d+h)?$/s;
+var densityDescriptor = /^(-?\d*\.?\d+(?:[eE][+-]?\d+)?)x$/;
+function listedFile(url, descriptors) {
+	const width = widthDescriptor.exec(descriptors)?.[1];
+	if (width !== void 0) {
+		if ((descriptors.match(/\d+/g) ?? []).map(Number).some((length) => length === 0 || length > largestInteger)) return void 0;
+		return {
+			url,
+			srcSet: `${url} ${width}w`,
+			widthPx: Number(width),
+			size: Number(width)
+		};
+	}
+	const density = densityDescriptor.exec(descriptors || "1x")?.[1];
+	const size = Number(density);
+	if (density === void 0 || size < 0 || !Number.isFinite(size)) return void 0;
+	return {
+		url,
+		srcSet: `${url} ${density}x`,
+		size
+	};
+}
+function listed(srcSet) {
+	return [...srcSet.matchAll(/[\s,]*(\S*[^\s,])((?:\([^)]*\)?|[^,(])*)/g)].map(([, url = "", descriptors = ""]) => listedFile(url, descriptors.trim())).filter((file) => file !== void 0);
+}
+function pictureFiles({ src, srcSet }) {
+	const files = listed(srcSet ?? "");
+	if (!files.some(({ widthPx, size }) => widthPx !== void 0 || size === 1)) files.push({
+		url: src,
+		size: 1
+	});
+	return files.sort((a, b) => a.size - b.size).filter(({ size }, at, sorted) => size !== sorted[at - 1]?.size).map(({ url, srcSet: entry, widthPx }) => ({
+		url,
+		srcSet: entry,
+		widthPx
+	}));
+}
 var Spinner_module_default = {
 	spinner: "lv-Spinner-spinner",
 	spin: "lv-Spinner-spin"
@@ -655,6 +696,49 @@ function Spinner({ label = "Loading" }) {
 		role: "status",
 		"aria-label": label
 	});
+}
+// src/components/use-large-file.ts
+var quietMs = 200;
+async function load(url) {
+	const image = new Image();
+	image.src = url;
+	await image.decode();
+}
+function useLargeFile(url, wanted) {
+	const [ready, setReady] = useState(() => /* @__PURE__ */ new Set());
+	const [unready, setUnready] = useState();
+	const isReady = url !== void 0 && ready.has(url);
+	useEffect(() => {
+		if (url === void 0 || !wanted || isReady) return;
+		let current = true;
+		const timer = setTimeout(() => {
+			setUnready({
+				url,
+				state: "slow"
+			});
+		}, quietMs);
+		load(url).then(() => {
+			setReady((urls) => new Set(urls).add(url));
+		}, () => {
+			if (current) setUnready({
+				url,
+				state: "failed"
+			});
+		}).finally(() => {
+			clearTimeout(timer);
+		});
+		return () => {
+			current = false;
+			clearTimeout(timer);
+			setUnready(void 0);
+		};
+	}, [
+		url,
+		wanted,
+		isReady
+	]);
+	if (isReady) return "ready";
+	return unready?.url === url && unready !== void 0 ? unready.state : "loading";
 }
 // src/components/Gallery.tsx
 var zoomMs = 280;
@@ -689,7 +773,7 @@ function moveOnto(target, from) {
 	const dy = target.top + target.height / 2 - (from.top + from.height / 2);
 	return `translate(${String(dx)}px, ${String(dy)}px) scale(${String(target.width / from.width)})`;
 }
-async function settle(animations) {
+async function finish(animations) {
 	if (animations.length === 0) return;
 	let timer;
 	await Promise.race([Promise.allSettled(animations.map((animation) => animation.finished)), new Promise((resolve) => {
@@ -708,6 +792,17 @@ function hideDialog(dialog) {
 function commitNow(update) {
 	flushSync(update);
 }
+function resolved(url) {
+	const link = document.createElement("a");
+	link.href = url;
+	return link.href;
+}
+function fileIn(img, files) {
+	return files.find(({ url }) => resolved(url) === img.currentSrc);
+}
+function sharpWidthPx(file) {
+	return file?.widthPx === void 0 ? void 0 : file.widthPx / window.devicePixelRatio;
+}
 function lookAt(clientX, clientY, box) {
 	const rect = box.getBoundingClientRect();
 	const share = (at, start, size) => Math.min(Math.max((at - start - size * edgeShare) / (size * (1 - 2 * edgeShare)), 0), 1);
@@ -716,9 +811,14 @@ function lookAt(clientX, clientY, box) {
 }
 function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 	const [shownSrc, setShownSrc] = useState();
-	const [loaded, setLoaded] = useState(() => /* @__PURE__ */ new Set());
-	const [atFull, setAtFull] = useState(false);
-	const [canFull, setCanFull] = useState(false);
+	const [settled, setSettled] = useState(() => /* @__PURE__ */ new Map());
+	const [opened, setOpened] = useState(false);
+	const [full, setFull] = useState();
+	const atFull = full !== void 0;
+	const [fitted, setFitted] = useState({
+		naturalWidth: 0,
+		clientWidth: 1e400
+	});
 	const stageRef = useRef(null);
 	const enlargeRef = useRef(null);
 	const smallRef = useRef(null);
@@ -731,11 +831,22 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 	const lastIndex = pictures.length - 1;
 	const index = Math.max(pictures.findIndex((each) => each.src === shownSrc), 0);
 	const picture = pictures[index];
+	const files = picture ? pictureFiles(picture) : [];
+	const largest = files[files.length - 1];
+	const settledFile = picture && settled.get(picture.src);
+	const loadedFile = files.find(({ url }) => url === settledFile?.url) ?? settledFile;
+	const isLargest = largest !== void 0 && loadedFile?.url === largest.url;
+	const large = useLargeFile(largest?.url, opened && !isLargest);
+	if (opened && !picture) setOpened(false);
+	if (atFull && full.src !== picture?.src) setFull(void 0);
 	if (!picture) return null;
-	const smallKey = `small ${picture.src}`;
-	const bigKey = `big ${picture.src}`;
-	const markLoaded = (key) => {
-		setLoaded((keys) => keys.has(key) ? keys : new Set(keys).add(key));
+	const sharpestFile = large === "failed" ? loadedFile : largest;
+	const fullWidthPx = opened ? sharpWidthPx(full ? full.file : sharpestFile) : void 0;
+	const fallbackFile = large === "failed" && settled.has(picture.src) ? { url: picture.src } : void 0;
+	const enlargedFile = large === "ready" ? largest : loadedFile ?? fallbackFile;
+	const settle = (img) => {
+		const file = img.naturalWidth > 0 ? fileIn(img, files) : void 0;
+		setSettled((all) => all.has(picture.src) && all.get(picture.src)?.url === file?.url ? all : new Map(all).set(picture.src, file));
 	};
 	const arrowAt = (at) => {
 		if (at === 0) return "prev";
@@ -747,7 +858,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 		const focused = document.activeElement;
 		const disablesFocused = focused instanceof HTMLElement && focused.dataset.arrow !== void 0 && focused.dataset.arrow === arrowAt(to);
 		commitNow(() => {
-			setAtFull(false);
+			setFull(void 0);
 			setShownSrc(pictures[to]?.src);
 		});
 		if (disablesFocused) {
@@ -755,9 +866,15 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 			focused.parentElement?.querySelector(`[data-arrow="${other}"]`)?.focus();
 		}
 	};
-	const fitsSmaller = () => {
+	const fitsSmaller = ({ naturalWidth, clientWidth }) => Math.max(naturalWidth, fullWidthPx ?? 0) > clientWidth + 1;
+	const measureFitted = () => {
 		const img = bigRef.current;
-		return img !== null && img.naturalWidth > img.clientWidth + 1;
+		if (atFull || !img) return;
+		const { naturalWidth, clientWidth } = img;
+		setFitted((last) => last.naturalWidth === naturalWidth && last.clientWidth === clientWidth ? last : {
+			naturalWidth,
+			clientWidth
+		});
 	};
 	const zoom = (closing, fullRect) => {
 		const dialog = viewerRef.current;
@@ -776,12 +893,15 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 		return [
 			...tryAnimate(img, { transform: ends(moveOnto(from, to), fullRect ? moveOnto(fullRect, to) : "none") }, timing),
 			...tryAnimate(dialog, { backgroundColor: ends("transparent", cover) }, timing),
-			...[...dialog.querySelectorAll("button:not(:disabled)")].flatMap((control) => tryAnimate(control, controls, timing))
+			...[...dialog.querySelectorAll("button:not(:disabled), [data-fades]")].flatMap((control) => tryAnimate(control, controls, timing))
 		];
 	};
 	const open = () => {
 		const dialog = viewerRef.current;
 		if (!dialog) return;
+		commitNow(() => {
+			setOpened(true);
+		});
 		showDialog(dialog);
 		animationsRef.current = zoom(false);
 	};
@@ -795,12 +915,13 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 		try {
 			const fullRect = atFull ? bigRef.current?.getBoundingClientRect() : void 0;
 			commitNow(() => {
-				setAtFull(false);
+				setFull(void 0);
 			});
 			moves = zoom(true, fullRect);
-			await settle(moves);
+			await finish(moves);
 		} finally {
 			hideDialog(dialog);
+			setOpened(false);
 			for (const move of moves) move.cancel();
 			closingRef.current = false;
 			enlargeRef.current?.focus();
@@ -830,7 +951,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 		if (atFull) {
 			morph(() => {
 				commitNow(() => {
-					setAtFull(false);
+					setFull(void 0);
 				});
 			});
 			return;
@@ -839,14 +960,17 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 			close();
 			return;
 		}
-		if (!fitsSmaller()) return;
+		if (!fitsSmaller(img)) return;
 		const rect = img.getBoundingClientRect();
 		const shareX = (event.clientX - rect.left) / rect.width;
 		const shareY = (event.clientY - rect.top) / rect.height;
 		const { clientX, clientY } = event;
 		morph(() => {
 			commitNow(() => {
-				setAtFull(true);
+				setFull({
+					src: picture.src,
+					file: sharpestFile
+				});
 			});
 			if (pointerTypeRef.current === "mouse") {
 				lookAt(clientX, clientY, box);
@@ -857,7 +981,7 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 			box.scrollTop = shareY * box.scrollHeight - (clientY - boxRect.top);
 		});
 	};
-	const spinner = (key) => !loaded.has(key) && /* @__PURE__ */ jsx("span", {
+	const spinner = /* @__PURE__ */ jsx("span", {
 		className: Gallery_module_default.loading,
 		children: /* @__PURE__ */ jsx(Spinner, { label: "Loading picture" })
 	});
@@ -897,10 +1021,10 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 					className: Gallery_module_default.enlarge,
 					"aria-label": `Enlarge: ${picture.alt}`,
 					onClick: open,
-					children: [spinner(smallKey), /* @__PURE__ */ jsx("img", {
+					children: [!settled.has(picture.src) && spinner, /* @__PURE__ */ jsx("img", {
 						ref: (img) => {
 							smallRef.current = img;
-							if (img?.complete && !loaded.has(smallKey)) markLoaded(smallKey);
+							if (img?.complete && !settled.has(picture.src)) settle(img);
 						},
 						src: picture.src,
 						srcSet: picture.srcSet,
@@ -909,11 +1033,11 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 						height: picture.height,
 						alt: picture.alt,
 						draggable: false,
-						onLoad: () => {
-							markLoaded(smallKey);
+						onLoad: (event) => {
+							settle(event.currentTarget);
 						},
-						onError: () => {
-							markLoaded(smallKey);
+						onError: (event) => {
+							settle(event.currentTarget);
 						}
 					}, picture.src)]
 				}), arrows]
@@ -940,7 +1064,8 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 					close();
 				},
 				onClose: () => {
-					setAtFull(false);
+					setFull(void 0);
+					setOpened(false);
 				},
 				onKeyDown: (event) => {
 					if (closingRef.current) return;
@@ -967,41 +1092,44 @@ function Gallery({ pictures, label, aspectRatio = "4 / 3", className }) {
 					onClick: (event) => {
 						if (event.target === event.currentTarget) close();
 					},
-					children: [/* @__PURE__ */ jsxs("div", {
-						ref: areaRef,
-						className: Gallery_module_default.viewerPicture,
-						"data-full": atFull,
-						"data-can-full": canFull,
-						onClick: toggleFull,
-						onPointerDown: (event) => {
-							pointerTypeRef.current = event.pointerType;
-						},
-						onPointerEnter: () => {
-							setCanFull(fitsSmaller());
-						},
-						onPointerMove: (event) => {
-							if (atFull && event.pointerType === "mouse") lookAt(event.clientX, event.clientY, event.currentTarget);
-						},
-						children: [spinner(bigKey), /* @__PURE__ */ jsx("img", {
-							ref: (img) => {
-								bigRef.current = img;
-								if (img?.complete && !loaded.has(bigKey)) markLoaded(bigKey);
+					children: [
+						/* @__PURE__ */ jsxs("div", {
+							ref: areaRef,
+							className: Gallery_module_default.viewerPicture,
+							"data-full": atFull,
+							"data-can-full": fitsSmaller(fitted),
+							onClick: toggleFull,
+							onPointerDown: (event) => {
+								pointerTypeRef.current = event.pointerType;
 							},
-							src: picture.src,
-							srcSet: picture.srcSet,
-							sizes: picture.srcSet === void 0 ? void 0 : "100vw",
-							alt: picture.alt,
-							loading: "lazy",
-							draggable: false,
-							onLoad: () => {
-								markLoaded(bigKey);
-								setCanFull(fitsSmaller());
+							onPointerEnter: () => {
+								measureFitted();
 							},
-							onError: () => {
-								markLoaded(bigKey);
-							}
-						}, picture.src)]
-					}), arrows]
+							onPointerMove: (event) => {
+								if (atFull && event.pointerType === "mouse") lookAt(event.clientX, event.clientY, event.currentTarget);
+								measureFitted();
+							},
+							children: [enlargedFile === void 0 && spinner, /* @__PURE__ */ jsx("img", {
+								ref: bigRef,
+								src: enlargedFile?.srcSet === void 0 ? enlargedFile?.url : void 0,
+								srcSet: enlargedFile?.srcSet,
+								sizes: enlargedFile?.widthPx === void 0 ? void 0 : "100vw",
+								style: atFull && fullWidthPx !== void 0 ? { width: `max(100vw, ${String(fullWidthPx)}px)` } : void 0,
+								alt: picture.alt,
+								decoding: "sync",
+								draggable: false,
+								onLoad: () => {
+									measureFitted();
+								}
+							}, picture.src)]
+						}),
+						/* @__PURE__ */ jsx("span", {
+							className: Gallery_module_default.loadingLarger,
+							"data-fades": true,
+							children: enlargedFile !== void 0 && large === "slow" && /* @__PURE__ */ jsx(Spinner, { label: "Loading a larger picture" })
+						}),
+						arrows
+					]
 				})]
 			})
 		]
