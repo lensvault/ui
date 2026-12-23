@@ -533,6 +533,23 @@ describe("Gallery loading the largest file", () => {
     expect(big()).not.toHaveAttribute("style", expect.stringContaining("width"));
   });
 
+  it("keeps the zoom cursor when the largest file arrives while zoomed", async () => {
+    vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockImplementation(
+      function clientWidth(this: HTMLImageElement) {
+        return this.parentElement?.dataset.full === "true" ? 1600 : 700;
+      },
+    );
+    openLoaded();
+    fireEvent.load(big());
+    expect(big().parentElement).toHaveAttribute("data-can-full", "true");
+    fireEvent.click(big());
+    await settle(0, "finish");
+    fireEvent.load(big());
+    fireEvent.click(big());
+    expect(big().parentElement).toHaveAttribute("data-full", "false");
+    expect(big().parentElement).toHaveAttribute("data-can-full", "true");
+  });
+
   it("counts the screen's own pixels, so a sharp screen isn't zoomed past what the file holds", () => {
     vi.stubGlobal("devicePixelRatio", 2);
     vi.spyOn(HTMLImageElement.prototype, "clientWidth", "get").mockReturnValue(700);

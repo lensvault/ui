@@ -186,6 +186,10 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
     );
   };
 
+  const updateCanFull = () => {
+    if (!atFull) setCanFull(fitsSmaller());
+  };
+
   const zoom = (closing: boolean, fullRect?: DOMRect): Animation[] => {
     const dialog = viewerRef.current;
     const img = bigRef.current;
@@ -453,7 +457,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
               pointerTypeRef.current = event.pointerType;
             }}
             onPointerEnter={() => {
-              setCanFull(fitsSmaller());
+              updateCanFull();
             }}
             onPointerMove={(event) => {
               if (atFull && event.pointerType === "mouse") {
@@ -477,7 +481,7 @@ export function Gallery({ pictures, label, aspectRatio = "4 / 3", className }: G
               decoding="sync"
               draggable={false}
               onLoad={() => {
-                setCanFull(fitsSmaller());
+                updateCanFull();
               }}
             />
           </div>
