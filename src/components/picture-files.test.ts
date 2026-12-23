@@ -20,6 +20,13 @@ describe("pictureFiles", () => {
     ]);
   });
 
+  it("takes entries that give a height too, before or after the width", () => {
+    expect(urls("/a.jpg 640w 480h, /b.jpg 1200h 1600w")).toEqual([
+      ["/a.jpg", 640],
+      ["/b.jpg", 1600],
+    ]);
+  });
+
   it("keeps commas inside an address", () => {
     expect(urls("/w_800,h_600/a.jpg 800w, /w_400,h_300/a.jpg 400w")).toEqual([
       ["/w_400,h_300/a.jpg", 400],

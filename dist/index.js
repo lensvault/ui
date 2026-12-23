@@ -648,7 +648,7 @@ var Gallery_module_default = {
 };
 // src/components/picture-files.ts
 function listed(srcSet) {
-	return [...srcSet.matchAll(/(\S*[^,\s])(?:\s+([\d.]+)([wx]))?\s*(?:,|$)/g)].map(([, url = "", size = "1", unit]) => ({
+	return [...srcSet.matchAll(/(\S*[^,\s])(?:\s+\d+h)?(?:\s+([\d.]+)([wx]))?(?:\s+\d+h)?\s*(?:,|$)/g)].map(([, url = "", size = "1", unit]) => ({
 		url,
 		size: Number(size),
 		unit: unit === "w" ? "w" : "x"
