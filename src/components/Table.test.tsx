@@ -539,13 +539,12 @@ describe("Table with expandable rows", () => {
 
 describe("Table whose rows could expand but have nothing to", () => {
   const singles = offers.slice(1);
-  const table = (items: readonly Offer[], expandFrom: "start" | "cell" = "start") => (
+  const table = (items: readonly Offer[]) => (
     <Table
       items={items}
       rowKey={(offer) => offer.id}
       columns={offerColumns}
       childItems={(offer) => offer.others ?? []}
-      expandFrom={expandFrom}
     />
   );
 
@@ -568,19 +567,27 @@ describe("Table whose rows could expand but have nothing to", () => {
     expect(document.body).toHaveFocus();
   });
 
-  it("describes only the keys that do something", () => {
+  it("describes only the keys that do something", async () => {
+    const user = userEvent.setup();
+    const moves = "Up and down arrows move between rows.";
+    const expands = "Right arrow expands a row, left arrow collapses it.";
     const { rerender } = render(table(singles));
-    expect(screen.getByRole("treegrid")).toHaveAccessibleDescription(
-      "Up and down arrows move between rows.",
-    );
-    rerender(table(offers));
-    expect(screen.getByRole("treegrid")).toHaveAccessibleDescription(
-      "Up and down arrows move between rows. Right arrow expands a row, left arrow collapses it.",
-    );
+    const treegrid = screen.getByRole("treegrid");
+    expect(treegrid).not.toHaveAttribute("aria-describedby");
+
+    rerender(table([...singles, { id: "ted", store: "Teds", priceAud: 1 }]));
+    expect(treegrid).toHaveAccessibleDescription(moves);
+
+    rerender(table(offers.slice(0, 1)));
+    expect(treegrid).toHaveAccessibleDescription(expands);
+    expect(bodyRows()[0]).toHaveAccessibleDescription("2 more rows");
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+    expect(treegrid).toHaveAccessibleDescription(`${moves} ${expands}`);
   });
 
-  it.each(["start", "cell"] as const)("keeps no room for a caret from the %s", (expandFrom) => {
-    const { container } = render(table(singles, expandFrom));
+  it("keeps no room for a caret", () => {
+    const { container } = render(table(singles));
     for (const lead of container.querySelectorAll(`.${s.lead ?? ""}`)) {
       expect(lead.children).toHaveLength(1);
     }

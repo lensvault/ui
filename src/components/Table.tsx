@@ -225,8 +225,14 @@ export function Table<T>({
   const expandable = rows.some((row) => row.children.length > 0);
   const caretColumn = expandable && expandFrom === "start";
   const tree = childItems !== undefined && hydrated;
-  const described = tree && rows.length > 0;
   const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
+  const hint = [
+    visibleRows > 1 && "Up and down arrows move between rows.",
+    expandable && "Right arrow expands a row, left arrow collapses it.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const described = tree && hint !== "";
   const isParentOf = (row: Row<T>, key: string | undefined) =>
     row.children.some((child) => rowKey(child) === key);
   const chosenRow =
@@ -479,10 +485,7 @@ export function Table<T>({
       )}
       {described && (
         <div hidden>
-          <span id={hintId}>
-            Up and down arrows move between rows.
-            {expandable && " Right arrow expands a row, left arrow collapses it."}
-          </span>
+          <span id={hintId}>{hint}</span>
           {rows.map(
             (row) =>
               caretColumn &&

@@ -1744,8 +1744,9 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 	const expandable = rows.some((row) => row.children.length > 0);
 	const caretColumn = expandable && expandFrom === "start";
 	const tree = childItems !== void 0 && hydrated;
-	const described = tree && rows.length > 0;
 	const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
+	const hint = [visibleRows > 1 && "Up and down arrows move between rows.", expandable && "Right arrow expands a row, left arrow collapses it."].filter(Boolean).join(" ");
+	const described = tree && hint !== "";
 	const isParentOf = (row, key) => row.children.some((child) => rowKey(child) === key);
 	const activeKey = (rows.find((row) => row.key === chosenKey) ?? (expandedKeys && rows.find((row) => isParentOf(row, chosenKey))) ?? rows[0])?.key;
 	useEffect(() => {
@@ -1932,9 +1933,9 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 			}),
 			described && /* @__PURE__ */ jsxs("div", {
 				hidden: true,
-				children: [/* @__PURE__ */ jsxs("span", {
+				children: [/* @__PURE__ */ jsx("span", {
 					id: hintId,
-					children: ["Up and down arrows move between rows.", expandable && " Right arrow expands a row, left arrow collapses it."]
+					children: hint
 				}), rows.map((row) => caretColumn && row.children.length > 0 && /* @__PURE__ */ jsx("span", {
 					id: expandLabelId(row.positionInSet),
 					children: expandLabel(row.item, row.children)
