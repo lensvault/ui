@@ -6,7 +6,7 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Button } from "./Button.js";
-import buttonStyles from "./Button.module.css";
+import tooltipStyles from "./Tooltip.module.css";
 
 describe("Button", () => {
   it("is a plain button that doesn't submit forms", async () => {
@@ -251,7 +251,7 @@ describe("Button", () => {
     expect(button).toHaveAttribute("disabled");
     expect(button).not.toHaveAttribute("aria-disabled");
     expect(page.querySelector("[popover]")).toBeNull();
-    const reason = page.querySelector(`.${buttonStyles.reason ?? "missing"}`);
+    const reason = page.querySelector(`.${tooltipStyles.reason ?? "missing"}`);
     expect(reason).toHaveTextContent("Fill in a name");
   });
 
@@ -555,7 +555,7 @@ describe("Button", () => {
   });
 
   it("shows the reason beside the button when scripting is off", () => {
-    const css = readFileSync(join(import.meta.dirname, "Button.module.css"), "utf8");
+    const css = readFileSync(join(import.meta.dirname, "Tooltip.module.css"), "utf8");
     expect(css).toMatch(/@media \(scripting: none\)\s*\{\s*\.reason \{[^}]*position: static/);
   });
 });

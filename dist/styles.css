@@ -73,29 +73,6 @@
 .lv-Button-icon:hover:not([aria-disabled="true"], :disabled) {
   background: var(--lv-raised);
 }
-
-.lv-Button-reason {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-@media (scripting: none) {
-  .lv-Button-reason {
-    position: static;
-    width: auto;
-    height: auto;
-    margin-left: var(--lv-gap-s);
-    overflow: visible;
-    clip-path: none;
-    white-space: normal;
-    color: var(--lv-ink);
-    font-size: 13px;
-  }
-}
 .lv-Tooltip-wrap {
   display: contents;
 }
@@ -137,6 +114,29 @@
 
 .lv-Tooltip-shown {
   display: block;
+}
+
+.lv-Tooltip-reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (scripting: none) {
+  .lv-Tooltip-reason {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-left: var(--lv-gap-s);
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    color: var(--lv-ink);
+    font-size: 13px;
+  }
 }
 .lv-Card-card {
   --table-bg: var(--lv-surface);
@@ -1377,7 +1377,9 @@
 }
 
 .lv-Toggle-toggle input:disabled,
-.lv-Toggle-toggle input:disabled + span {
+.lv-Toggle-toggle input:disabled + span,
+.lv-Toggle-toggle input[aria-disabled="true"],
+.lv-Toggle-toggle input[aria-disabled="true"] + span {
   opacity: 0.5;
   cursor: default;
 }

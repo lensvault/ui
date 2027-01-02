@@ -45,7 +45,9 @@
 }
 
 .toggle input:disabled,
-.toggle input:disabled + span {
+.toggle input:disabled + span,
+.toggle input[aria-disabled="true"],
+.toggle input[aria-disabled="true"] + span {
   opacity: 0.5;
   cursor: default;
 }

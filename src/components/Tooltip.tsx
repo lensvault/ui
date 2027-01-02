@@ -43,6 +43,14 @@ export function useHydrated() {
   );
 }
 
+export function checkReason(component: string, disabledReason: string | undefined) {
+  if (disabledReason === "" && process.env.NODE_ENV !== "production") {
+    throw new Error(
+      `${component}: disabledReason is an empty string. Say why the control is disabled, or leave disabledReason out.`,
+    );
+  }
+}
+
 const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const canUsePopover = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
@@ -53,10 +61,12 @@ const isFocusVisible = (element: Element) =>
 export function Tooltip({
   label,
   reason,
+  reasonId,
   children,
 }: {
-  label: string | undefined;
+  label?: string | undefined;
   reason: string | undefined;
+  reasonId: string;
   children: ReactNode;
 }) {
   const [hovered, setHovered] = useState(false);
@@ -145,6 +155,11 @@ export function Tooltip({
       }}
     >
       {children}
+      {reason !== undefined && (
+        <span id={reasonId} className={s.reason}>
+          {reason}
+        </span>
+      )}
       {hasTip && (
         <span
           ref={tipRef}
