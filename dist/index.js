@@ -73,8 +73,7 @@ var Button_module_default = {
 	normal: "lv-Button-normal",
 	primary: "lv-Button-primary",
 	link: "lv-Button-link",
-	icon: "lv-Button-icon",
-	reason: "lv-Button-reason"
+	icon: "lv-Button-icon"
 };
 // src/components/cx.ts
 function cx(...names) {
@@ -89,7 +88,8 @@ var Tooltip_module_default = {
 	wrap: "lv-Tooltip-wrap",
 	tip: "lv-Tooltip-tip",
 	label: "lv-Tooltip-label",
-	shown: "lv-Tooltip-shown"
+	shown: "lv-Tooltip-shown",
+	reason: "lv-Tooltip-reason"
 };
 // src/components/Tooltip.tsx
 var windowMarginPx$1 = 16;
@@ -109,10 +109,13 @@ var subscribeToNothing = () => () => void 0;
 function useHydrated$2() {
 	return useSyncExternalStore(subscribeToNothing, () => true, () => false);
 }
+function checkReason(component, disabledReason) {
+	if (disabledReason === "" && process.env.NODE_ENV !== "production") throw new Error(`${component}: disabledReason is an empty string. Say why the control is disabled, or leave disabledReason out.`);
+}
 var useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 var canUsePopover$1 = () => Object.hasOwn(HTMLElement.prototype, "showPopover");
 var isFocusVisible = (element) => !CSS.supports("selector(:focus-visible)") || element.matches(":focus-visible");
-function Tooltip({ label, reason, children }) {
+function Tooltip({ label, reason, reasonId, children }) {
 	const [hovered, setHovered] = useState(false);
 	const [focused, setFocused] = useState(false);
 	const [tapped, setTapped] = useState(false);
@@ -197,19 +200,27 @@ function Tooltip({ label, reason, children }) {
 			setTapped(false);
 			setDismissed(false);
 		},
-		children: [children, hasTip && /* @__PURE__ */ jsxs("span", {
-			ref: tipRef,
-			popover: hydrated ? "manual" : void 0,
-			className: cx(Tooltip_module_default.tip, shown && Tooltip_module_default.shown),
-			children: [label !== void 0 && /* @__PURE__ */ jsx("span", {
-				"aria-hidden": "true",
-				className: Tooltip_module_default.label,
-				children: label
-			}), reason !== void 0 && /* @__PURE__ */ jsx("span", {
-				"aria-hidden": "true",
+		children: [
+			children,
+			reason !== void 0 && /* @__PURE__ */ jsx("span", {
+				id: reasonId,
+				className: Tooltip_module_default.reason,
 				children: reason
-			})]
-		})]
+			}),
+			hasTip && /* @__PURE__ */ jsxs("span", {
+				ref: tipRef,
+				popover: hydrated ? "manual" : void 0,
+				className: cx(Tooltip_module_default.tip, shown && Tooltip_module_default.shown),
+				children: [label !== void 0 && /* @__PURE__ */ jsx("span", {
+					"aria-hidden": "true",
+					className: Tooltip_module_default.label,
+					children: label
+				}), reason !== void 0 && /* @__PURE__ */ jsx("span", {
+					"aria-hidden": "true",
+					children: reason
+				})]
+			})
+		]
 	});
 }
 // src/components/Button.tsx
@@ -226,24 +237,10 @@ function lookOf({ variant, label, reason, className, ariaLabel, describedBy }, r
 		"aria-describedby": cx(describedBy, reason !== void 0 && reasonId) || void 0
 	};
 }
-function checkReason(disabledReason) {
-	if (disabledReason === "" && process.env.NODE_ENV !== "production") throw new Error("Button: disabledReason is an empty string. Say why the button is disabled, or leave disabledReason out.");
-}
-function wrapped(control, { label, reason, reasonId }) {
-	return /* @__PURE__ */ jsxs(Tooltip, {
-		label,
-		reason,
-		children: [control, reason !== void 0 && /* @__PURE__ */ jsx("span", {
-			id: reasonId,
-			className: Button_module_default.reason,
-			children: reason
-		})]
-	});
-}
 function Button(props) {
 	const reasonId = useId();
 	const hydrated = useHydrated$2();
-	checkReason(props.disabledReason);
+	checkReason("Button", props.disabledReason);
 	if (props.href !== void 0) {
 		const { variant = "normal", label, disabled = false, disabledReason, href, children, className, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
 		const reason = disabled && disabledReason ? disabledReason : void 0;
@@ -255,7 +252,7 @@ function Button(props) {
 			ariaLabel,
 			describedBy
 		}, reasonId);
-		return wrapped(/* @__PURE__ */ jsx("a", {
+		const control = /* @__PURE__ */ jsx("a", {
 			...disabled ? {
 				role: "link",
 				"aria-disabled": true,
@@ -272,10 +269,12 @@ function Button(props) {
 			},
 			...look,
 			children
-		}), {
+		});
+		return /* @__PURE__ */ jsx(Tooltip, {
 			label,
 			reason,
-			reasonId
+			reasonId,
+			children: control
 		});
 	}
 	const { variant = "normal", label, disabled = false, disabledReason, children, className, onClick, "aria-label": ariaLabel, "aria-describedby": describedBy, ...rest } = props;
@@ -289,7 +288,7 @@ function Button(props) {
 		ariaLabel,
 		describedBy
 	}, reasonId);
-	return wrapped(/* @__PURE__ */ jsx("button", {
+	const control = /* @__PURE__ */ jsx("button", {
 		type: "button",
 		...rest,
 		...look,
@@ -303,10 +302,12 @@ function Button(props) {
 			onClick?.(event);
 		},
 		children
-	}), {
+	});
+	return /* @__PURE__ */ jsx(Tooltip, {
 		label,
 		reason,
-		reasonId
+		reasonId,
+		children: control
 	});
 }
 var Card_module_default = {
@@ -1970,20 +1971,36 @@ function Tip({ tip, children }) {
 }
 var Toggle_module_default = { toggle: "lv-Toggle-toggle" };
 // src/components/Toggle.tsx
-function Toggle({ checked, onChange, disabled = false, children, ...rest }) {
-	const ids = useFieldControlIds(rest);
-	return /* @__PURE__ */ jsxs("label", {
-		className: cx(text_module_default.text, Toggle_module_default.toggle),
-		children: [/* @__PURE__ */ jsx("input", {
-			type: "checkbox",
-			role: "switch",
-			checked,
-			disabled,
-			...ids,
-			onChange: (event) => {
-				onChange(event.target.checked);
-			}
-		}), /* @__PURE__ */ jsx("span", { children })]
+function Toggle({ checked, onChange, disabled = false, disabledReason, children, id, "aria-describedby": describedBy }) {
+	const reasonId = useId();
+	const hydrated = useHydrated$2();
+	checkReason("Toggle", disabledReason);
+	const reason = disabled && disabledReason ? disabledReason : void 0;
+	const focusable = reason !== void 0 && hydrated;
+	const ids = useFieldControlIds({
+		id,
+		"aria-describedby": cx(describedBy, reason !== void 0 && reasonId)
+	});
+	return /* @__PURE__ */ jsx(Tooltip, {
+		reason,
+		reasonId,
+		children: /* @__PURE__ */ jsxs("label", {
+			className: cx(text_module_default.text, Toggle_module_default.toggle),
+			onMouseDown: (event) => {
+				if (reason !== void 0) event.preventDefault();
+			},
+			children: [/* @__PURE__ */ jsx("input", {
+				type: "checkbox",
+				role: "switch",
+				checked,
+				disabled: disabled && !focusable,
+				"aria-disabled": focusable ? true : void 0,
+				...ids,
+				onChange: (event) => {
+					if (!disabled) onChange(event.target.checked);
+				}
+			}), /* @__PURE__ */ jsx("span", { children })]
+		})
 	});
 }
 export { Button, Card, Code, Columns, Details, Facts, Field, FilePicker, Gallery, KeyLabel, Link, Notice, Pagination, Popover, Progress, SegmentedControl, Select, Skeleton, Spinner, Stack, Table, TextArea, TextInput, Tip, Toggle, cssVariableName, defineTheme, linkClassName, quietLinkClassName, themeCss, tokenNames, varNames, vars };

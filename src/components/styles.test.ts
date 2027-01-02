@@ -19,6 +19,8 @@ const componentVariables = new Set([
   "--table-heading-top",
   "--table-scrollbar-width",
   "--table-scrollbar-height",
+  "--toggle-track",
+  "--toggle-knob",
 ]);
 const tokenVariables = new Set(tokenNames.map(cssVariableName));
 

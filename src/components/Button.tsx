@@ -2,7 +2,7 @@ import { type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode, u
 import s from "./Button.module.css";
 import { cx } from "./cx.js";
 import { isExternalHref } from "./is-external-href.js";
-import { Tooltip, useHydrated } from "./Tooltip.js";
+import { checkReason, Tooltip, useHydrated } from "./Tooltip.js";
 
 export type ButtonVariant = "primary" | "normal" | "link" | "icon";
 
@@ -53,37 +53,10 @@ function lookOf(
   };
 }
 
-function checkReason(disabledReason: string | undefined) {
-  if (disabledReason === "" && process.env.NODE_ENV !== "production") {
-    throw new Error(
-      "Button: disabledReason is an empty string. Say why the button is disabled, or leave disabledReason out.",
-    );
-  }
-}
-
-function wrapped(control: ReactNode, { label, reason, reasonId }: Wrap) {
-  return (
-    <Tooltip label={label} reason={reason}>
-      {control}
-      {reason !== undefined && (
-        <span id={reasonId} className={s.reason}>
-          {reason}
-        </span>
-      )}
-    </Tooltip>
-  );
-}
-
-interface Wrap {
-  label: string | undefined;
-  reason: string | undefined;
-  reasonId: string;
-}
-
 export function Button(props: ButtonProps) {
   const reasonId = useId();
   const hydrated = useHydrated();
-  checkReason(props.disabledReason);
+  checkReason("Button", props.disabledReason);
   if (props.href !== undefined) {
     const {
       variant = "normal",
@@ -119,7 +92,11 @@ export function Button(props: ButtonProps) {
         {children}
       </a>
     );
-    return wrapped(control, { label, reason, reasonId });
+    return (
+      <Tooltip label={label} reason={reason} reasonId={reasonId}>
+        {control}
+      </Tooltip>
+    );
   }
   const {
     variant = "normal",
@@ -154,5 +131,9 @@ export function Button(props: ButtonProps) {
       {children}
     </button>
   );
-  return wrapped(control, { label, reason, reasonId });
+  return (
+    <Tooltip label={label} reason={reason} reasonId={reasonId}>
+      {control}
+    </Tooltip>
+  );
 }

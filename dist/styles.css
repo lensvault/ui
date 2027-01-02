@@ -73,29 +73,6 @@
 .lv-Button-icon:hover:not([aria-disabled="true"], :disabled) {
   background: var(--lv-raised);
 }
-
-.lv-Button-reason {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-@media (scripting: none) {
-  .lv-Button-reason {
-    position: static;
-    width: auto;
-    height: auto;
-    margin-left: var(--lv-gap-s);
-    overflow: visible;
-    clip-path: none;
-    white-space: normal;
-    color: var(--lv-ink);
-    font-size: 13px;
-  }
-}
 .lv-Tooltip-wrap {
   display: contents;
 }
@@ -137,6 +114,29 @@
 
 .lv-Tooltip-shown {
   display: block;
+}
+
+.lv-Tooltip-reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (scripting: none) {
+  .lv-Tooltip-reason {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-left: var(--lv-gap-s);
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+    color: var(--lv-ink);
+    font-size: 13px;
+  }
 }
 .lv-Card-card {
   --table-bg: var(--lv-surface);
@@ -1332,12 +1332,16 @@
 }
 .lv-Toggle-toggle {
   display: inline-flex;
+  width: fit-content;
   align-items: center;
   gap: var(--lv-gap-s);
   cursor: pointer;
 }
 
 .lv-Toggle-toggle input {
+  --toggle-track: var(--lv-off-track);
+  --toggle-knob: var(--lv-off-knob);
+
   appearance: none;
   position: relative;
   flex: none;
@@ -1346,7 +1350,7 @@
   margin: 0;
   border: 1px solid var(--lv-line);
   border-radius: var(--lv-radius-small);
-  background: var(--lv-off-track);
+  background: var(--toggle-track);
   cursor: pointer;
 }
 
@@ -1357,18 +1361,17 @@
   left: 2px;
   width: 10px;
   height: 10px;
-  background: var(--lv-off-knob);
+  background: var(--toggle-knob);
   transition: left 0.15s;
 }
 
 .lv-Toggle-toggle input:checked {
-  border-color: var(--lv-line);
-  background: var(--lv-on-track);
+  --toggle-track: var(--lv-on-track);
+  --toggle-knob: var(--lv-on-knob);
 }
 
 .lv-Toggle-toggle input:checked::after {
   left: 16px;
-  background: var(--lv-on-knob);
 }
 
 .lv-Toggle-toggle input:focus-visible {
@@ -1377,7 +1380,19 @@
 }
 
 .lv-Toggle-toggle input:disabled,
-.lv-Toggle-toggle input:disabled + span {
+.lv-Toggle-toggle input[aria-disabled="true"] {
+  border-color: color-mix(in srgb, var(--lv-line) 50%, var(--lv-bg));
+  background: color-mix(in srgb, var(--toggle-track) 50%, var(--lv-bg));
+  cursor: default;
+}
+
+.lv-Toggle-toggle input:disabled::after,
+.lv-Toggle-toggle input[aria-disabled="true"]::after {
+  background: color-mix(in srgb, var(--toggle-knob) 50%, var(--lv-bg));
+}
+
+.lv-Toggle-toggle input:disabled + span,
+.lv-Toggle-toggle input[aria-disabled="true"] + span {
   opacity: 0.5;
   cursor: default;
 }
