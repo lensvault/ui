@@ -1743,7 +1743,8 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 	}
 	const expandable = rows.some((row) => row.children.length > 0);
 	const caretColumn = expandable && expandFrom === "start";
-	const tree = expandable && hydrated;
+	const tree = childItems !== void 0 && hydrated;
+	const described = tree && rows.length > 0;
 	const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
 	const isParentOf = (row, key) => row.children.some((child) => rowKey(child) === key);
 	const activeKey = (rows.find((row) => row.key === chosenKey) ?? (expandedKeys && rows.find((row) => isParentOf(row, chosenKey))) ?? rows[0])?.key;
@@ -1881,7 +1882,7 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 				children: /* @__PURE__ */ jsxs("table", {
 					className: cx(text_module_default.text, Table_module_default.table),
 					role: tree ? "treegrid" : void 0,
-					"aria-describedby": tree ? hintId : void 0,
+					"aria-describedby": described ? hintId : void 0,
 					children: [
 						hasContent(caption) && /* @__PURE__ */ jsx("caption", { children: caption }),
 						/* @__PURE__ */ jsx("thead", { children: /* @__PURE__ */ jsx("tr", { children: columns.map((column, columnIndex) => /* @__PURE__ */ jsx("th", {
@@ -1929,11 +1930,11 @@ function Table({ items, rowKey, columns, caption, stickyHeader = false, classNam
 				role: "status",
 				children: announcement.text && /* @__PURE__ */ jsx("div", { children: announcement.text }, announcement.count)
 			}),
-			tree && /* @__PURE__ */ jsxs("div", {
+			described && /* @__PURE__ */ jsxs("div", {
 				hidden: true,
-				children: [/* @__PURE__ */ jsx("span", {
+				children: [/* @__PURE__ */ jsxs("span", {
 					id: hintId,
-					children: "Up and down arrows move between rows. Right arrow expands a row, left arrow collapses it."
+					children: ["Up and down arrows move between rows.", expandable && " Right arrow expands a row, left arrow collapses it."]
 				}), rows.map((row) => caretColumn && row.children.length > 0 && /* @__PURE__ */ jsx("span", {
 					id: expandLabelId(row.positionInSet),
 					children: expandLabel(row.item, row.children)

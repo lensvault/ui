@@ -224,7 +224,8 @@ export function Table<T>({
   }
   const expandable = rows.some((row) => row.children.length > 0);
   const caretColumn = expandable && expandFrom === "start";
-  const tree = expandable && hydrated;
+  const tree = childItems !== undefined && hydrated;
+  const described = tree && rows.length > 0;
   const visibleRows = rows.filter((row) => !row.hiddenUntilExpanded).length;
   const isParentOf = (row: Row<T>, key: string | undefined) =>
     row.children.some((child) => rowKey(child) === key);
@@ -396,7 +397,7 @@ export function Table<T>({
         <table
           className={cx(t.text, s.table)}
           role={tree ? "treegrid" : undefined}
-          aria-describedby={tree ? hintId : undefined}
+          aria-describedby={described ? hintId : undefined}
         >
           {hasContent(caption) && <caption>{caption}</caption>}
           <thead>
@@ -476,11 +477,11 @@ export function Table<T>({
           {announcement.text && <div key={announcement.count}>{announcement.text}</div>}
         </div>
       )}
-      {tree && (
+      {described && (
         <div hidden>
           <span id={hintId}>
-            Up and down arrows move between rows. Right arrow expands a row, left arrow collapses
-            it.
+            Up and down arrows move between rows.
+            {expandable && " Right arrow expands a row, left arrow collapses it."}
           </span>
           {rows.map(
             (row) =>
