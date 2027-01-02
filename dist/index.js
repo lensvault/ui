@@ -1986,6 +1986,9 @@ function Toggle({ checked, onChange, disabled = false, disabledReason, children,
 		reasonId,
 		children: /* @__PURE__ */ jsxs("label", {
 			className: cx(text_module_default.text, Toggle_module_default.toggle),
+			onMouseDown: (event) => {
+				if (reason !== void 0) event.preventDefault();
+			},
 			children: [/* @__PURE__ */ jsx("input", {
 				type: "checkbox",
 				role: "switch",

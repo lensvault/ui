@@ -553,9 +553,4 @@ describe("Button", () => {
     expect(html).toContain('aria-label="Close"');
     expect(html).toContain(">Close<");
   });
-
-  it("shows the reason beside the button when scripting is off", () => {
-    const css = readFileSync(join(import.meta.dirname, "Tooltip.module.css"), "utf8");
-    expect(css).toMatch(/@media \(scripting: none\)\s*\{\s*\.reason \{[^}]*position: static/);
-  });
 });

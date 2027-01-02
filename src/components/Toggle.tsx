@@ -35,7 +35,13 @@ export function Toggle({
   });
   return (
     <Tooltip reason={reason} reasonId={reasonId}>
-      <label className={cx(t.text, s.toggle)}>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only keeps focus on the switch, so a tap on the label leaves the reason showing */}
+      <label
+        className={cx(t.text, s.toggle)}
+        onMouseDown={(event) => {
+          if (reason !== undefined) event.preventDefault();
+        }}
+      >
         <input
           type="checkbox"
           role="switch"

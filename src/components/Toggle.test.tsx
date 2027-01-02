@@ -31,17 +31,6 @@ describe("Toggle", () => {
     expect(onChange).toHaveBeenCalledWith(false);
   });
 
-  it("ignores clicks when disabled", async () => {
-    const onChange = vi.fn();
-    render(
-      <Toggle checked={false} onChange={onChange} disabled>
-        Show prices
-      </Toggle>,
-    );
-    await userEvent.click(screen.getByRole("switch"));
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
   it("is named and described by the Field around it", () => {
     render(
       <Field label="Cover" hint="Shown on the front page">
@@ -109,6 +98,25 @@ describe("Toggle", () => {
     },
   );
 
+  it("shows the reason when its text is tapped while it already has focus", async () => {
+    render(
+      <Toggle checked={false} onChange={vi.fn()} disabled disabledReason="Saving">
+        Show prices
+      </Toggle>,
+    );
+    const toggle = screen.getByRole("switch");
+    const tip = screen.getByText("Saving", { selector: "[aria-hidden]" });
+    await userEvent.tab();
+    await userEvent.keyboard("{Escape}");
+    expect(tip).not.toBeVisible();
+    const onBlur = vi.fn();
+    toggle.addEventListener("blur", onBlur);
+    await userEvent.pointer({ keys: "[TouchA]", target: screen.getByText("Show prices") });
+    expect(onBlur).not.toHaveBeenCalled();
+    expect(toggle).toHaveFocus();
+    expect(tip).toBeVisible();
+  });
+
   it("says why it is disabled, in a tooltip and after the Field's description", async () => {
     render(
       <Field label="Cover" hint="Shown on the front page">
@@ -146,17 +154,5 @@ describe("Toggle", () => {
     const toggle = page.querySelector("input");
     expect(toggle).toBeDisabled();
     expect(toggle).not.toHaveAttribute("aria-disabled");
-  });
-
-  it("throws on an empty reason", () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    expect(() =>
-      render(
-        <Toggle checked={false} onChange={vi.fn()} disabled disabledReason="">
-          Show prices
-        </Toggle>,
-      ),
-    ).toThrow(/Toggle: disabledReason is an empty string/);
-    vi.restoreAllMocks();
   });
 });

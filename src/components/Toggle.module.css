@@ -1,11 +1,15 @@
 .toggle {
   display: inline-flex;
+  width: fit-content;
   align-items: center;
   gap: var(--lv-gap-s);
   cursor: pointer;
 }
 
 .toggle input {
+  --toggle-track: var(--lv-off-track);
+  --toggle-knob: var(--lv-off-knob);
+
   appearance: none;
   position: relative;
   flex: none;
@@ -14,7 +18,7 @@
   margin: 0;
   border: 1px solid var(--lv-line);
   border-radius: var(--lv-radius-small);
-  background: var(--lv-off-track);
+  background: var(--toggle-track);
   cursor: pointer;
 }
 
@@ -25,18 +29,17 @@
   left: 2px;
   width: 10px;
   height: 10px;
-  background: var(--lv-off-knob);
+  background: var(--toggle-knob);
   transition: left 0.15s;
 }
 
 .toggle input:checked {
-  border-color: var(--lv-line);
-  background: var(--lv-on-track);
+  --toggle-track: var(--lv-on-track);
+  --toggle-knob: var(--lv-on-knob);
 }
 
 .toggle input:checked::after {
   left: 16px;
-  background: var(--lv-on-knob);
 }
 
 .toggle input:focus-visible {
@@ -45,8 +48,18 @@
 }
 
 .toggle input:disabled,
+.toggle input[aria-disabled="true"] {
+  border-color: color-mix(in srgb, var(--lv-line) 50%, var(--lv-bg));
+  background: color-mix(in srgb, var(--toggle-track) 50%, var(--lv-bg));
+  cursor: default;
+}
+
+.toggle input:disabled::after,
+.toggle input[aria-disabled="true"]::after {
+  background: color-mix(in srgb, var(--toggle-knob) 50%, var(--lv-bg));
+}
+
 .toggle input:disabled + span,
-.toggle input[aria-disabled="true"],
 .toggle input[aria-disabled="true"] + span {
   opacity: 0.5;
   cursor: default;
