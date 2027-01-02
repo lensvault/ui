@@ -537,6 +537,90 @@ describe("Table with expandable rows", () => {
   });
 });
 
+describe("Table whose rows could expand but have nothing to", () => {
+  const singles = offers.slice(1);
+  const table = (items: readonly Offer[]) => (
+    <Table
+      items={items}
+      rowKey={(offer) => offer.id}
+      columns={offerColumns}
+      childItems={(offer) => offer.others ?? []}
+    />
+  );
+
+  it("is still a treegrid with one tab stop, whose rows have a level and place but no expanded state", async () => {
+    const user = userEvent.setup();
+    render(table([...singles, { id: "ted", store: "Teds", priceAud: 1 }]));
+    expect(screen.getByRole("treegrid")).toBeInTheDocument();
+    const [first, second] = bodyRows();
+    expect(second).toHaveAttribute("aria-level", "1");
+    expect(second).toHaveAttribute("aria-posinset", "2");
+    expect(second).toHaveAttribute("aria-setsize", "2");
+    expect(second).not.toHaveAttribute("aria-expanded");
+    await user.tab();
+    expect(first).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(second).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Teds" })).toHaveFocus();
+    await user.tab();
+    expect(document.body).toHaveFocus();
+  });
+
+  it("describes only the keys that do something", async () => {
+    const user = userEvent.setup();
+    const moves = "Up and down arrows move between rows.";
+    const expands = "Right arrow expands a row, left arrow collapses it.";
+    const { rerender } = render(table(singles));
+    const treegrid = screen.getByRole("treegrid");
+    expect(treegrid).not.toHaveAttribute("aria-describedby");
+
+    rerender(table([...singles, { id: "ted", store: "Teds", priceAud: 1 }]));
+    expect(treegrid).toHaveAccessibleDescription(moves);
+
+    rerender(table(offers.slice(0, 1)));
+    expect(treegrid).toHaveAccessibleDescription(expands);
+    expect(bodyRows()[0]).toHaveAccessibleDescription("2 more rows");
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+    expect(treegrid).toHaveAccessibleDescription(`${moves} ${expands}`);
+  });
+
+  it("keeps no room for a caret", () => {
+    const { container } = render(table(singles));
+    for (const lead of container.querySelectorAll(`.${s.lead ?? ""}`)) {
+      expect(lead.children).toHaveLength(1);
+    }
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("keeps the same rows and the focus as expandable rows go and come back", () => {
+    const { rerender } = render(table(offers));
+    const row = bodyRows()[1];
+    const link = screen.getByRole("link", { name: "JB" });
+    for (const focused of [row, link]) {
+      act(() => {
+        focused?.focus();
+      });
+      for (const items of [singles, offers]) {
+        rerender(table(items));
+        expect(bodyRows().at(-1)).toBe(row);
+        expect(focused).toHaveFocus();
+        expect(row).toHaveAttribute("tabindex", "0");
+      }
+    }
+  });
+
+  it("has no tab stop and describes no keys when it is empty", async () => {
+    const user = userEvent.setup();
+    const { container } = render(table([]));
+    expect(screen.getByRole("treegrid")).not.toHaveAttribute("aria-describedby");
+    expect(container.querySelector("[tabindex]")).toBeNull();
+    await user.tab();
+    expect(document.body).toHaveFocus();
+  });
+});
+
 describe("Table that expands from a cell", () => {
   const cellTable = (items: readonly Offer[] = offers) => (
     <Table
